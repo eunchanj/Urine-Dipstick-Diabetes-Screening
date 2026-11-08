@@ -1,0 +1,21 @@
+role,variable,years,code,meaning,note
+diagnosis,DE1_dg,2016-2024,0,no,0. 없음
+diagnosis,DE1_dg,2016-2024,1,yes,1. 있음
+diagnosis,DE1_dg,2019-2024,8,not_applicable,"8. 비해당(소아, 청소년); code seen from 2019 only"
+diagnosis,DE1_dg,2016-2024,9,unknown,"9. 모름, 무응답"
+diagnosis,DE1_dg,2016-2024,blank,unknown,missing (no health interview record)
+treatment,DE1_31,2016-2024,0,no,0. 아니오 (insulin injection)
+treatment,DE1_31,2016-2024,1,yes,1. 예
+treatment,DE1_31,2016-2024,8,not_applicable,"8. 비해당: not diagnosed, or diagnosed without glucose-management treatment (DE1_3 2 or 8)"
+treatment,DE1_31,2016-2024,9,unknown,"9. 모름, 무응답"
+treatment,DE1_31,2016-2024,blank,unknown,missing (no health interview record)
+treatment,DE1_32,2016-2024,0,no,0. 아니오 (diabetes pills)
+treatment,DE1_32,2016-2024,1,yes,1. 예
+treatment,DE1_32,2016-2024,8,not_applicable,"8. 비해당: not diagnosed, or diagnosed without glucose-management treatment (DE1_3 2 or 8)"
+treatment,DE1_32,2016-2024,9,unknown,"9. 모름, 무응답"
+treatment,DE1_32,2016-2024,blank,unknown,missing (no health interview record)
+pregnancy,HE_prg,2016-2024,0,no,0. 아니오 (pregnant now; examination item 임신여부)
+pregnancy,HE_prg,2016-2024,1,yes,1. 예
+pregnancy,HE_prg,2016-2024,8,not_applicable,8. 비해당(남자)
+pregnancy,HE_prg,2016-2024,blank,unknown,missing (no examination record; seen 2016-2021 only)
+fasting,HE_fst,2016-2024,blank,unknown,missing; recorded values are whole hours and there are no non-hour codes
