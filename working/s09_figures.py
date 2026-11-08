@@ -72,7 +72,7 @@ LR_DRAWN = ("LR_AGESEX_UGLU", "LR11")          # drawn under the ensemble, in th
 OUT_WORD = {"GLU": "glucose", "A1C": "HbA1c"}
 OUTCOME_TEXT = {
     ("GLU", "DEV"): f"Same-day serum glucose {GE}{D.glucose_text(126)}",
-    ("GLU", "KN"): f"Fasting plasma glucose {GE}{D.glucose_text(126)}",
+    ("GLU", "KN"): f"Fasting glucose {GE}{D.glucose_text(126)}",
     ("A1C", "DEV"): f"Same-day HbA1c {GE}{D.hba1c_text(6.5)}",
     ("A1C", "KN"): f"HbA1c {GE}{D.hba1c_text(6.5)}",
 }
@@ -82,9 +82,9 @@ THRESHOLD = {"GLU": GLU_THRESHOLD, "A1C": A1C_THRESHOLD}
 # the glucose of each source, a sentence of its own after a legend's outcome thresholds (every legend that shows the
 # glucose outcome; the main figures show HbA1c only). A figure of one source says only that source's glucose
 GLU_SOURCES = ("Glucose was same-day serum glucose in the hospital records, where fasting status was not recorded, and "
-               "fasting plasma glucose after a fast of at least 8 h in KNHANES.")
+               "fasting glucose after a fast of at least 8 h in KNHANES.")
 GLU_SOURCE = {"DEV": "Glucose is same-day serum glucose; fasting status was not recorded.",
-              "KN": "Glucose was fasting plasma glucose after a fast of at least 8 h."}
+              "KN": "Glucose was fasting glucose after a fast of at least 8 h."}
 SUBGROUP_VARS = ("age_band", "sex", "period")
 # figure numbers (index 'order'), by purpose; s10_supplement.FIGURES lists the
 # supplementary ids in this order. Figures S5 and S6 are the glucose twins of Figures 1 and 2
@@ -230,7 +230,7 @@ def join_or(words):
 
 
 def lower_first(s):
-    """'Fasting plasma glucose' -> 'fasting plasma glucose'; a first word with a capital after its first letter
+    """'Fasting glucose' -> 'fasting glucose'; a first word with a capital after its first letter
     ('HbA1c', 'KNHANES') is left as it is."""
     first = s.split(" ", 1)[0]
     return s if any(ch.isupper() for ch in first[1:]) else s[:1].lower() + s[1:]
@@ -333,7 +333,7 @@ STEP_TEXT = {
     "kn_adult": "Aged 19 years or older",
     "kn_inputs": "All 11 inputs recorded",
     "kn_not_pregnant": "Eligible adults: not pregnant",
-    "kn_glu_sample": f"Fasting plasma glucose, fast {GE}8 h",
+    "kn_glu_sample": f"Fasting glucose, fast {GE}8 h",
     "kn_a1c_sample": "HbA1c measured",
 }
 # exclusion text of a step without reason rows
@@ -360,7 +360,7 @@ MERGED_TEXT = {
     "kn_adult": "Aged under 19 years or age not recorded",
     "kn_inputs": "Sex not recorded or one or more dipstick results missing",
     "kn_not_pregnant": "Pregnant or pregnancy status unknown",
-    "kn_glu_sample": f"No plasma glucose after a fast of {GE}8 h",
+    "kn_glu_sample": f"No glucose after a fast of {GE}8 h",
     "kn_glu_primary": "Diagnosed or treated diabetes, or status unknown",
     "kn_a1c_primary": "Diagnosed or treated diabetes, or status unknown",
 }
@@ -915,7 +915,7 @@ def draw_flow(model, sizes):
 
 # the people a flow figure follows below the random split, and in KNHANES
 FLOW_TEST = {"A1C": "a same-day HbA1c result", "GLU": "a same-day serum glucose result"}
-KN_RESULT = {"A1C": "an HbA1c result", "GLU": "a fasting plasma glucose result"}
+KN_RESULT = {"A1C": "an HbA1c result", "GLU": "a fasting glucose result"}
 
 
 def kn_all_with_result(outcome):

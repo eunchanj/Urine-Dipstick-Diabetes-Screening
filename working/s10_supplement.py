@@ -118,7 +118,7 @@ METHODS = (
      f"Describe the primary outcome, {D.OUTCOME_LABELS[D.PRIMARY_OUTCOME]}, the only outcome of the main text, and "
      f"the secondary outcome, {lc(D.OUTCOME_LABELS[D.SECONDARY_OUTCOME])}, with the measurements of each source "
      "(hospital records: same-day HbA1c, and same-day serum glucose, fasting status not recorded; KNHANES: HbA1c, and "
-     "fasting plasma glucose after a fast of at least 8 h), values reported beyond a measurement limit, and the unit "
+     "fasting glucose after a fast of at least 8 h), values reported beyond a measurement limit, and the unit "
      f"conversions. Give the glucose cut-off once as it was recorded: recorded values of {RECORDED_CUT_OFF} or more; "
      f"everywhere else Data S1 gives it as {D.glucose_text(126)}. Give the reason why glucose is the secondary "
      "outcome, reported in Data S1 only: fasting status is not recorded in the hospital records, so the two data sets "

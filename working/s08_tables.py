@@ -178,7 +178,7 @@ HBA1C_DEFINITION = f"HbA1c outcome: HbA1c {GE}{D.hba1c_text(6.5)}."
 # (display.OUTCOME_LABELS); {} takes the threshold in a table whose headings say only 'Glucose'.
 GLUCOSE_DEFINITIONS = {
     HOSPITAL: "same-day serum glucose{} in the hospital records, where fasting status was not recorded",
-    KNHANES: "fasting plasma glucose{} after a fast of at least 8 h in KNHANES",
+    KNHANES: "fasting glucose{} after a fast of at least 8 h in KNHANES",
 }
 
 
@@ -673,7 +673,7 @@ TABLE1_SAMPLE = D.PRIMARY_OUTCOME               # Table 1: the people with a res
 # the sample of baseline_characteristics.csv that Tables 1 and S5 describe -> (target, id); one builder writes both
 BASELINE_TABLES = {TABLE1_SAMPLE: ("main", "baseline"), "ANY": ("si", "baseline_cohort")}
 # the measurement of each outcome, as the note on the outcome rows of sample ANY names it (hospital records, KNHANES)
-DENOMINATORS = {"A1C": ("HbA1c", "an HbA1c"), "GLU": ("glucose", f"a fasting ({GE}8 h) plasma glucose")}
+DENOMINATORS = {"A1C": ("HbA1c", "an HbA1c"), "GLU": ("glucose", f"a fasting ({GE}8 h) glucose")}
 
 
 def all_measured(src, sample, variable, keys):
@@ -792,7 +792,7 @@ def baseline_table(src, plans, keys, extras, target, sample="ANY"):
         if dev_cols:
             glu_notes.append("Hospital records: same-day serum glucose (fasting status not recorded).")
         if kn_cols:
-            glu_notes.append(f"KNHANES: fasting plasma glucose after a fast of at least 8 h; "
+            glu_notes.append(f"KNHANES: fasting glucose after a fast of at least 8 h; "
                              f"'{D.KN_NO_FASTING_GLUCOSE}' counts adults without such a result (a fast shorter than "
                              f"8 h, a fasting time that was not recorded, or no glucose result).")
         gm = fn.mark("glucose", " ".join(glu_notes))
@@ -1806,8 +1806,8 @@ def write_sensitivity_analyses(src):
             "Every record had a positive weight.")
     notes = [("The columns up to the ensemble's AUROC describe the ensemble; the two columns of logistic regression "
               "models have values only within strata of urine glucose. The health check-up day analysis splits the "
-              "development test set by the day of the index urinalysis; it says nothing about fasting, which was not "
-              "recorded. Weighted prevalence, mean predicted risk and O:E are weighted means, "
+              "development test set by the day of the index urinalysis; health check-ups require an overnight fast, "
+              "but fasting was not recorded. Weighted prevalence, mean predicted risk and O:E are weighted means, "
               "and the weighted AUROC weights each pair of people by the product of their weights. "
               f"{kept} Unweighted rows repeat {performance_tables()}. "
               f"95% CIs from {D.fmt_count(single(boots, 'n_boot'))} bootstrap resamples. "

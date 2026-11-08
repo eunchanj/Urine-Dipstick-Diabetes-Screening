@@ -925,7 +925,7 @@ def text_problems(s, allow=()):
     for m in _CLAIMS_RX.finditer(s):
         out.append(f"{m.group(0)!r}: wording that a display must not carry")
     if _FPG_RX.search(s):
-        out.append("'FPG': write 'fasting plasma glucose', and only for KNHANES")
+        out.append("'FPG': write 'fasting glucose', and only for KNHANES")
     for m in _AMERICAN_RX.finditer(s):
         word = m.group(1)
         brit = next(v for k, v in _AMERICAN.items() if re.fullmatch(f"(?i){k}", word))

@@ -15,7 +15,7 @@ This repository holds the analysis code of the paper with the title above. It ho
 The code develops and evaluates a model that uses urine dipstick results, age and sex to rank adults for a blood test.
 
 - **Primary outcome:** glycated haemoglobin (HbA1c) ≥48 mmol/mol (6.5%).
-- **Secondary outcome:** glucose ≥7.0 mmol/L (recorded as ≥126 mg/dL): same-day serum glucose in the hospital records, fasting status not recorded, and fasting plasma glucose after at least 8 hours in the survey.
+- **Secondary outcome:** glucose ≥7.0 mmol/L (recorded as ≥126 mg/dL): same-day serum glucose in the hospital records, fasting status not recorded, and fasting glucose after at least 8 hours in the survey.
 - **Development:** hospital records, split by person into a training set and a test set. All thresholds are set in the test set.
 - **External validation:** the Korea National Health and Nutrition Examination Survey (KNHANES) 2016-2024. The survey is used only for evaluation. The primary population, `KN_PRIMARY`, is eligible adults without diagnosed or treated diabetes; `KN_ALL` is all eligible adults.
 - **Model:** LightGBM, XGBoost and CatBoost learners, tuned with Optuna, combined by soft voting and calibrated by isotonic regression.
