@@ -14,9 +14,16 @@ save_all(fig, base) checks the figure (assert_opaque, assert_no_collisions, blac
 and display.forbidden_problems on every visible string, which include texts taken from the aggregate tables such as
 the flow labels; inside a main_style() block also main_style_problems, the font, sizes and line widths of every visible
 artist), then writes base.pdf, base.png (300 dpi), base.eps (vector; checked by eps_problems: no
-raster, Type 42 fonts) and base.tif (300 dpi, LZW), plus base_text.txt (the visible strings, one per line, for the word
+raster; its text is outlines, see below) and base.tif (300 dpi, LZW), plus base_text.txt
+(the visible strings, one per line, for the word
 checks). PNG and TIFF come from one 300 dpi rendering and are RGB without an alpha
 channel; the PDF and EPS carry no creation date, so two runs write the same bytes.
+
+The EPS is drawn twice. The drawing with fonts (Type 42) is only checked, by eps_problems: no raster, the fonts, and for
+a main figure the font names, text sizes and line widths as the file states them. The file that is written is the same
+drawing with every glyph as a filled outline (eps_bytes(fig, outlined=True), checked by outline_problems), so that it
+holds no font: a program that converts the file cannot then lose a character that its own font encoding lacks, such as
+the greater-than-or-equal sign. The PDF keeps its fonts.
 """
 import contextlib
 import io
@@ -499,7 +506,8 @@ def eps_problems(eps, canvas=None):
     """What keeps EPS data (bytes) from the format wanted: a raster image, a font of
     a type other than 42, or a font that is selected but not embedded (PostScript has no transparency: assert_opaque
     checks what would be flattened). With `canvas`, also the rules of a main figure as the file states them: the
-    bounding box, the name and size of every font selected and every line width set. A list of messages."""
+    bounding box, the name and size of every font selected and every line width set. save_all applies it to the
+    drawing with fonts and to the file it writes, whose text is outlines (outline_problems). A list of messages."""
     code = b"\n".join(ln for ln in eps.splitlines() if not ln.lstrip().startswith(b"%"))
     out = ["a raster image"] if _EPS_RASTER.search(code) else []
     selected = set(_EPS_SELECT.findall(code))
@@ -525,6 +533,53 @@ def eps_problems(eps, canvas=None):
     return out
 
 
+# a font in the program of an EPS file: its definition, its selection or a glyph drawn from it
+_EPS_FONT_USE = re.compile(rb"/FontType\b|(?<![\w/])(?:selectfont|glyphshow|definefont)(?!\w)")
+
+
+@contextlib.contextmanager
+def _text_as_outlines(fig):
+    """While the block lasts, every text of the figure is drawn as the filled outlines of its glyphs: matplotlib draws
+    a text with a path effect as a path, and patheffects.Normal() changes nothing else. A text that has path effects
+    already is drawn as paths anyway and keeps them. The texts get back what they had."""
+    from matplotlib import patheffects
+
+    texts = [t for t in fig.findobj(Text) if not t.get_path_effects()]
+    before = [t.get_path_effects() for t in texts]
+    for t in texts:
+        t.set_path_effects([patheffects.Normal()])
+    try:
+        yield
+    finally:
+        for t, effects in zip(texts, before):
+            t.set_path_effects(effects)
+
+
+def eps_bytes(fig, outlined=False):
+    """The figure as EPS data without its creation date: with its fonts (Type 42), or with outlined=True the same
+    drawing with every glyph as a filled outline and no font."""
+    buf = io.BytesIO()
+    if outlined:
+        with _text_as_outlines(fig):
+            fig.savefig(buf, format="eps")
+    else:
+        fig.savefig(buf, format="eps")
+    return b"".join(line for line in buf.getvalue().splitlines(keepends=True) if not line.startswith(b"%%CreationDate"))
+
+
+def outline_problems(eps, with_fonts=None):
+    """What keeps EPS data (bytes) from being a drawing with its text as outlines: a font that is defined or selected,
+    or a glyph drawn from a font. With `with_fonts` (the EPS data of the same figure drawn with its fonts) also a
+    bounding box that differs from it. A list of messages."""
+    code = b"\n".join(ln for ln in eps.splitlines() if not ln.lstrip().startswith(b"%"))
+    out = ["text drawn from a font, not as outlines"] if _EPS_FONT_USE.search(code) else []
+    if with_fonts is not None:
+        box, other = _EPS_BOX.search(eps), _EPS_BOX.search(with_fonts)
+        if not box or not other or box.groups() != other.groups():
+            out.append("the bounding box differs from that of the drawing with fonts")
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ saving
 def text_inventory_path(base):
     """base_text.txt: the visible strings of a figure (display.TEXT_SUFFIX; display.reset_index removes it)."""
@@ -538,8 +593,10 @@ def save_all(fig, base, check=True, collisions=True, marks=True, allow=()):
     phrases it skips) and display.forbidden_problems on every visible string; the word check of the text inventory
     (display.write_text) runs even with check=False. A figure of the main folder is saved inside a main_style() block,
     and no other figure is: main_style_problems(), transparency_problems() and eps_problems(eps, canvas) then stop it
-    even with check=False, and the EPS of every figure passes eps_problems(eps). The layout of the last check draw is
-    kept for the four files (layout engine 'none' from then on)."""
+    even with check=False, and the EPS of every figure passes eps_problems(eps). eps_problems reads the drawing with
+    fonts; base.eps is that drawing with its text as outlines (see the module text) and must pass eps_problems and
+    outline_problems too. The layout of the last check draw is kept for the four files (layout engine 'none' from then
+    on)."""
     from PIL import Image
 
     base = os.path.abspath(base)
@@ -563,12 +620,14 @@ def save_all(fig, base, check=True, collisions=True, marks=True, allow=()):
     # further draw, so the four files would differ from the checked figure and from each other
     fig.set_layout_engine("none")
     paths = [base + ext for ext in D.FIGURE_TYPES]
-    buf = io.BytesIO()
-    fig.savefig(buf, format="eps")
-    eps = b"".join(line for line in buf.getvalue().splitlines(keepends=True) if not line.startswith(b"%%CreationDate"))
-    problems = eps_problems(eps, canvas)
+    with_fonts = eps_bytes(fig)
+    problems = eps_problems(with_fonts, canvas)
     if problems:
         raise AssertionError(f"{os.path.basename(base)}.eps: " + "; ".join(problems))
+    eps = eps_bytes(fig, outlined=True)
+    problems = eps_problems(eps, canvas) + outline_problems(eps, with_fonts)
+    if problems:
+        raise AssertionError(f"{os.path.basename(base)}.eps, text as outlines: " + "; ".join(problems))
     fig.savefig(paths[0], format="pdf", metadata={"Creator": None, "CreationDate": None})
     with open(paths[2], "wb") as fh:
         fh.write(eps)
