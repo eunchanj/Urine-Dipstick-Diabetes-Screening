@@ -26,7 +26,9 @@ Number formats (all ASCII; rounding is half up on the shortest decimal text of t
   fmt_ci(-1.11, -1.21, -1.01, 2) -> '-1.11 (-1.21, -1.01)'     fmt_ci(0.012, 0.002, 0.022, signed=True) ->
   '+0.012 (0.002, 0.022)' (a CI is always 'estimate (lower, upper)': a comma and a space, never a hyphen or 'to')
   median_iqr(3.0, 2.5, 4.0) -> '3.0 [2.5, 4.0]' (the row says MEDIAN_LABEL)
-  fmt_p(0.0004) -> '<0.001'           fmt_p(0.0123) -> '0.012'
+  fmt_p(0.0004) -> '<.001'            fmt_p(0.0061) -> '.006'            fmt_p(0.0423) -> '.04' (P values in the
+  form of the AMA Manual of Style: no zero before the decimal point, three digits below .01, two from .01,
+  '<.001' and '>.99'; P_VALUE matches what fmt_p() writes)
   fmt_pct(0.1234) -> '12.3' (a proportion shown as a percentage with one decimal; no % sign: accuracy measures,
   prevalence, mean predicted risk)     fmt_pct_ci(0.125, 0.11, 0.14) -> '12.5 (11.0, 14.0)'
   fmt_count(1234567) -> '1,234,567'   fmt_count('<10') -> '<10'   fmt_count(5) -> '<10'
@@ -45,7 +47,7 @@ Small cells (simple suppression; within one table or one figure panel no count o
 
 Text and word checks
   text_problems(s): dashes, non-ASCII signs, 'diabetic', 'DM', 'male', 'female', 'patient', 'subject', 'IDDM',
-  'NIDDM', lower-case 'type 2 diabetes', 'matched', American spellings and the wording that a display must not carry
+  'NIDDM', mid-sentence 'Type 2 diabetes', 'matched', British spellings and the wording that a display must not carry
   (_CLAIMS_RX). forbidden_problems(text): the word patterns of the optional local file text_patterns.py (a
   number alone in a table cell of numbers is data); skipped with a one-line message when that file is missing.
   check_legend(s): a title,
@@ -187,6 +189,9 @@ AGGREGATES = {
         "outcome", "dataset", "n_records", "n_learners", "input", "label", "mean_abs_shap", "rank",
         "mean_abs_shap_lgb", "mean_abs_shap_xgb", "mean_abs_shap_cat")),
     "shap_by_level.csv": ("s07", ("n",), ("outcome", "dataset", "input", "level", "n", "mean_shap")),
+    "recalibration.csv": ("s18", ("n", "events", "n_fit", "events_fit", "n_eval", "events_eval"), (
+        "outcome", "dataset", "model", "state", "measure", "threshold_prob", "n", "events", "n_fit", "events_fit",
+        "n_eval", "events_eval", "n_splits", "mean", "p025", "p975")),
 }
 
 
@@ -415,13 +420,30 @@ def fmt_ci(est, lo, hi, d=3, na=NA, signed=False):
     return f"{e} ({fmt_range(lo, hi, d, na)})"
 
 
+# a P value as fmt_p() writes it (use fullmatch): '<.001', '.001' to '.009', '.01' to '.99', '>.99'
+P_VALUE = re.compile(r"<\.001|\.00[1-9]|\.(?:0[1-9]|[1-9][0-9])|>\.99")
+
+
 def fmt_p(p, na=NA):
-    """P value with three decimals; '<0.001' below 0.001."""
+    """P value in the form of the AMA Manual of Style, with no zero before the decimal point: '<.001' below .001;
+    three digits from .001 to below .01 ('.006'); two digits from .01 ('.04', '.18'); '>.99' above .99. A value that
+    rounds up into the next band takes the form of that band (0.0096 -> '.01', 0.996 -> '>.99'). Rounding is half
+    up, as in fmt(). NA when blank; ValueError for a value outside 0 to 1."""
     if is_blank(p):
         return na
-    if _decimal(p) < Decimal("0.001"):
-        return "<0.001"
-    return fmt(p, 3, na)
+    v = _decimal(p)
+    if not Decimal(0) <= v <= Decimal(1):
+        raise ValueError("a P value lies between 0 and 1")
+    if v < Decimal("0.001"):
+        return "<.001"
+    if v < Decimal("0.01"):
+        q = v.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+        if q < Decimal("0.01"):
+            return f"{q:f}"[1:]
+    if v > Decimal("0.99"):
+        return ">.99"
+    q = v.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return ">.99" if q > Decimal("0.99") else f"{q:f}"[1:]
 
 
 def fmt_pct(prop, d=1, na=NA):
@@ -436,6 +458,17 @@ def fmt_pct_ci(est, lo, hi, d=1, na=NA, signed=False):
     def pct(v):
         return None if is_blank(v) else _decimal(v) * 100
     return fmt_ci(pct(est), pct(lo), pct(hi), d, na, signed)
+
+
+def fmt_ratio(num, den, d=1, rounding="half"):
+    """num/den of whole numbers (num 0 or more, den above 0) with d decimals, in whole-number arithmetic: rounded half
+    up ('half'), 'down' or 'up'."""
+    if num < 0 or den <= 0 or rounding not in ("half", "down", "up"):
+        raise ValueError("fmt_ratio takes num 0 or more, den above 0 and rounding 'half', 'down' or 'up'")
+    q, r = divmod(num * 10 ** d, den)
+    if (rounding == "up" and r) or (rounding == "half" and 2 * r >= den):
+        q += 1
+    return f"{q // 10 ** d}.{q % 10 ** d:0{d}d}" if d else str(q)
 
 
 def fmt_count(n, na=NA):
@@ -559,9 +592,16 @@ def hba1c_sd_mmol(sd_pct):
     return None if v is None else v * HBA1C_FACTOR
 
 
-def glucose_text(mgdl):
-    """'7.0 mmol/L'."""
-    return f"{fmt(glucose_mmol(mgdl), 1)} mmol/L"
+def glucose_text(mgdl, with_mgdl=False):
+    """'7.0 mmol/L'; with_mgdl=True: '7.0 mmol/L (126 mg/dL)', for the one place of an item that may give the recorded
+    cut-off beside the definition of the glucose outcome (a whole number of mg/dL; ValueError otherwise)."""
+    text = f"{fmt(glucose_mmol(mgdl), 1)} mmol/L"
+    if not with_mgdl:
+        return text
+    v = _decimal(mgdl)
+    if v != v.to_integral_value():
+        raise ValueError("the recorded glucose cut-off is a whole number of mg/dL")
+    return f"{text} ({fmt(v, 0)} mg/dL)"
 
 
 def hba1c_text(pct):
@@ -575,9 +615,8 @@ INPUTS = ("ua_glucose", "ua_protein", "ua_ketone", "ua_bilirubin", "ua_blood", "
 DIPSTICK = INPUTS[:9]
 GRADED = ("ua_glucose", "ua_protein", "ua_ketone", "ua_bilirubin", "ua_blood", "ua_urobilinogen")
 NUMERIC_LEVELS = {"ua_pH": 1, "ua_sg": 3}      # input -> decimals of its level labels
-OUTCOMES = ("A1C", "GLU")          # display order: the primary outcome first
-PRIMARY_OUTCOME = "A1C"            # the only outcome of the main text
-SECONDARY_OUTCOME = "GLU"          # reported in Data S1 only (hospital glucose: fasting status not recorded)
+OUTCOMES = ("A1C", "GLU")          # display order: HbA1c first (an order of presentation only)
+MAIN_OUTCOMES = ("A1C", "GLU")     # the outcomes of the main text, in display order, with equal weight
 RULES = ("AGE35", "UGLU_TRACE")
 
 OUTCOME_SHORT = {"GLU": "Glucose", "A1C": "HbA1c"}
@@ -599,15 +638,15 @@ DATASET_LONG = {
 MODEL_LABELS = {
     "ENS": "Ensemble",
     "LR_AGESEX": "Logistic regression: age and sex",
-    "LR_AGESEX_UGLU": "Logistic regression: age, sex and urine glucose",
+    "LR_AGESEX_UGLU": "Logistic regression: age, sex, and urine glucose",
     "LR11": "Logistic regression: all 11 inputs",
 }
 # row labels of the threshold tables (spelled out)
 MODEL_SHORT = {"ENS": "Ensemble", "LR_AGESEX": "Logistic regression, age and sex",
-               "LR_AGESEX_UGLU": "Logistic regression, age, sex and urine glucose",
+               "LR_AGESEX_UGLU": "Logistic regression, age, sex, and urine glucose",
                "LR11": "Logistic regression, 11 inputs"}
 # what the ensemble is, without a claim about its calibration
-MODEL_LONG = {"ENS": "Soft-voting ensemble of the LightGBM, XGBoost and CatBoost models"}
+MODEL_LONG = {"ENS": "Soft-voting ensemble of the LightGBM, XGBoost, and CatBoost models"}
 RULE_LABELS = {"AGE35": f"Age {GE}35 years", "UGLU_TRACE": f"Urine glucose {GE}trace"}
 # the ensemble thresholds set in the development test set by the Youden index or for a sensitivity
 THRESHOLD_LABELS = {
@@ -615,7 +654,7 @@ THRESHOLD_LABELS = {
     "SENS90": "Threshold for 90% sensitivity",
     "SENS95": "Threshold for 95% sensitivity",
 }
-# the strategies drawn in Figure 2(a): each rule, and the ensemble at the threshold set by that rule
+# the strategies drawn in Figures 2A and 3A: each rule, and the ensemble at the threshold set by that rule
 STRATEGY_LABELS = {
     "RULE_AGE35": f"Rule: age {GE}35 years",
     "ENS@MATCH_AGE35": f"Ensemble, threshold set by the age {GE}35 years rule",
@@ -648,9 +687,9 @@ URINE_PERIOD_LABELS = {"2010-2013": "2010-2013", "2014-2017": "2014-2017", "2018
                        "2022-2025": "2022-2025"}
 SUBGROUP_VAR_LABELS = {"all": "All", "age_band": "Age group", "sex": "Sex", "period": "Survey period"}
 SENSITIVITY_LABELS = {
-    "CHECKUP_DAY": "Index urinalysis on a health check-up day",
+    "CHECKUP_DAY": "Index urinalysis on a health checkup day",
     "WEIGHTED": "Survey-weighted estimates",
-    "Checkup day": "Index urinalysis on a health check-up day",
+    "Checkup day": "Index urinalysis on a health checkup day",
     "Other day": "Index urinalysis on another day",
     # analysis UGLU_STRATUM of sensitivity.csv: its two strata are the people the urine glucose rule
     # leaves out and flags
@@ -662,7 +701,7 @@ MEANING_LABELS = {"yes": "Yes", "no": "No", "not_applicable": "Not applicable", 
 BASELINE_LABELS = {
     "persons": "People", "age": "Age, years", "age_band": "Age group", "male": "Men",
     "glucose": "Glucose", "hba1c": "HbA1c", "glu_label": OUTCOME_LABELS["GLU"], "a1c_label": OUTCOME_LABELS["A1C"],
-    "index_urinalysis": "Index urinalysis", "checkup_day": "On a health check-up day",
+    "index_urinalysis": "Index urinalysis", "checkup_day": "On a health checkup day",
     "period": "Survey period", "fast_hours": "Fasting time, hours", "fasted_8h": f"Fasted {GE}8 h",
     "diagnosis": "Diagnosed diabetes", "treatment": "Treatment for diabetes", **INPUT_LABELS,
 }
@@ -682,7 +721,7 @@ ABBREVIATIONS = {
     "AUPRC": "area under the precision-recall curve",
     "AUROC": "area under the receiver operating characteristic curve",
     "CI": "confidence interval",
-    "HbA1c": "glycated haemoglobin",
+    "HbA1c": "glycated hemoglobin",
     "KNHANES": "Korea National Health and Nutrition Examination Survey",
     "LR": "logistic regression",
     "NPV": "negative predictive value",
@@ -726,15 +765,47 @@ def subgroup_label(var, level):
     return table.get(level, level)
 
 
-def abbreviation_note(*keys):
-    """'Abbreviations: AUROC, area under ...; CI, confidence interval.' for the keys given, in alphabetical order: the
-    closing note of every figure legend, in the same form as the closing note of every table
-    (s08_tables.abbreviations)."""
-    keys = sorted(set(keys), key=str.lower)
-    unknown = [k for k in keys if k not in ABBREVIATIONS]
+def abbreviation_note(*keys, reading_order=False, extra=None):
+    """'Abbreviations: AUROC, area under ...; CI, confidence interval.' for the keys given. By default in alphabetical
+    order: the closing note of every supplementary table and figure legend. reading_order=True keeps the order in
+    which the keys are given (a key given twice stands once, at its first place): the note of a main table, whose
+    abbreviations are listed in the order in which a reader meets them (column heads from the left, then the body row
+    by row). `extra`: {abbreviation: expansion} for terms outside ABBREVIATIONS (it may not give another expansion
+    for a term of ABBREVIATIONS)."""
+    texts = dict(ABBREVIATIONS)
+    for k, v in (extra or {}).items():
+        if texts.get(k, v) != v:
+            raise ValueError(f"{k!r} already has the expansion {texts[k]!r}")
+        texts[k] = v
+    keys = list(dict.fromkeys(keys))
+    if not reading_order:
+        keys = sorted(keys, key=str.lower)
+    unknown = [k for k in keys if k not in texts]
     if unknown:
         raise KeyError(f"no abbreviation text for {unknown}")
-    return "Abbreviations: " + "; ".join(f"{k}, {ABBREVIATIONS[k]}" for k in keys) + "."
+    return "Abbreviations: " + "; ".join(f"{k}, {texts[k]}" for k in keys) + "."
+
+
+# what 'NA' and a cell left empty mean in a table: every main table that shows one says so in its note
+NA_MEANING = "not available"
+EMPTY_MEANING = "not applicable"
+
+
+def cells_note(na=False, empty=False):
+    """The standard sentences of a table note for what 'NA' and an empty cell mean: 'NA: not available. Empty cell: not
+    applicable.'; one of the two sentences when only one of the two is shown; '' when neither is."""
+    parts = ([f"{NA}: {NA_MEANING}."] if na else []) + ([f"Empty cell: {EMPTY_MEANING}."] if empty else [])
+    return " ".join(parts)
+
+
+def join_and(items):
+    """'a', 'a and b', 'a, b, and c': a list in a sentence, with the serial comma from three items."""
+    items = [str(i) for i in items if i]
+    if not items:
+        raise ValueError("nothing to join")
+    if len(items) < 3:
+        return " and ".join(items)
+    return ", ".join(items[:-1]) + ", and " + items[-1]
 
 
 # ------------------------------------------------------------------------------------------------ sparse levels
@@ -867,20 +938,72 @@ def panel_heights(cells, total, digits=2, where="panel"):
 # ------------------------------------------------------------------------------------------------ text check
 _DASHES = re.compile("[\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe58\ufe63\uff0d]")
 _ALLOWED_NON_ASCII = set("\u2265\u2264\u00d7\u00b1\u00b0\u00b5\u03bc")
-_AMERICAN = {
-    r"hemoglobin": "haemoglobin", r"analyz(?:e|ed|es|ing)": "analyse", r"randomiz(?:e|ed|ation)": "randomise",
-    r"color(?:s|ed)?": "colour", r"center(?:s|ed)?": "centre", r"standardiz(?:e|ed|ation)": "standardise",
-    r"summariz(?:e|ed)": "summarise", r"categoriz(?:e|ed)": "categorise", r"characteriz(?:e|ed)": "characterise",
-    r"optimiz(?:e|ed|ation)": "optimise", r"minimiz(?:e|ed)": "minimise", r"maximiz(?:e|ed)": "maximise",
-    r"recogniz(?:e|ed)": "recognise", r"organization": "organisation", r"behavior": "behaviour",
-    r"favor(?:able)?": "favour", r"label(?:ed|ing)": "labelled", r"model(?:ed|ing)": "modelled",
-    r"gray": "grey", r"fiber": "fibre", r"liter": "litre", r"anemia": "anaemia", r"edema": "oedema",
-    r"pediatric": "paediatric", r"(?:hyper|hypo)?glycemi(?:a|c)": "glycaemia", r"aging": "ageing",
-    r"tumor": "tumour", r"utiliz(?:e|ed|ation)": "utilise", r"visualiz(?:e|ed|ation)": "visualise",
-    r"normaliz(?:e|ed)": "normalise", r"hospitaliz(?:ed|ation)": "hospitalised", r"enrollment": "enrolment",
-    r"catalog": "catalogue",
-}
-_AMERICAN_RX = re.compile(r"(?i)\b(" + "|".join(_AMERICAN) + r")\b")
+# British spellings, each as (pattern of the whole word, replacement that gives its American form): displayed strings
+# use American spelling, as in the AMA Manual of Style. Left out, because they cannot be told apart without reading
+# the sentence: the British form of 'program' (also part of proper names), 'analyses' (also the plural of 'analysis')
+# and 'practice' (a noun in both spellings).
+_ISE_STEMS = (
+    "anonym|apolog|author|binar|capital|categor|catheter|central|character|critic|crystall|custom|dichotom|digit|"
+    "discret|emphas|equal|external|familiar|final|formal|general|global|hospital|hypothes|immun|individual|"
+    "initial|internal|item|linear|local|marginal|maxim|memor|metabol|minim|mobil|modern|neutral|normal|"
+    "operational|optim|organ|parameter|parametr|penal|personal|popular|priorit|pseudonym|quant|random|rational|"
+    "real|recogn|regular|scrutin|sensit|special|stabil|standard|steril|subsid|summar|symbol|synchron|synthes|"
+    "systemat|theor|token|util|vector|visual|winsor")
+_BRITISH = (
+    (r"((?:re|un|de|dis|non-?|over|under|mis)?(?:" + _ISE_STEMS + r"))is(e|ed|es|ing|er|ers|ation|ations|ational|"
+     r"able|ably|ability)", r"\1iz\2"),                     # standardised, generalisation, maximise, organisation ...
+    (r"((?:re)?anal|catal|dial|hydrol|paral)ys(e|ed|ing|er|ers)", r"\1yz\2"),
+    (r"(\w*)aemi(a|as|c)", r"\1emi\2"),                     # anaemia, glycaemia, hyperglycaemic, ischaemia ...
+    (r"(h)ae(m(?:o|at)\w*)", r"\1e\2"),                     # haemoglobin, haematuria ...
+    (r"(leu)c(o(?:cyt|pen)\w*)", r"\1k\2"),                 # the 'leuco-' words for white blood cells
+    (r"o(edema\w*|esophag\w*|estr\w*)", r"\1"),
+    (r"(p)a(ediatric\w*)", r"\1\2"),
+    (r"(an)a(esth\w*)", r"\1\2"),
+    (r"(orthop)a(edic\w*)", r"\1\2"),
+    (r"(gyn)a(ecolog\w*)", r"\1\2"),
+    (r"a(etiolog\w*)", r"\1"),
+    (r"(f)a(ec(?:al|es))", r"\1\2"),
+    (r"(f)o(et(?:al|us|uses))", r"\1\2"),
+    (r"(diarrh|dyspn)o(ea\w*)", r"\1\2"),
+    (r"(c)a(esarean\w*)", r"\1\2"),
+    (r"(c)o(eliac)", r"\1\2"),
+    (r"(sul)ph(\w+)", r"\1f\2"),                            # sulphate, sulphonylurea
+    (r"(behavio|colo|favo|flavo|harbo|hono|humo|labo|neighbo|odo|rumo|tumo|vapo|vigo)ur(\w*)", r"\1r\2"),
+    (r"(cancel|channel|counsel|dial|equal|fuel|label|level|model|pencil|signal|total|travel|tunnel)l(ed|ing|er|ers)",
+     r"\1\2"),
+    (r"(enrol|fulfil)(s|ment|ments)?", r"\1l\2"),
+    (r"(cent|fib|tit|theat|calib|(?:milli|centi|kilo|deci|micro|nano)?(?:lit|met))re(s?)", r"\1er\2"),
+    (r"(cent|fib|tit)r(ed|ing)", r"\1er\2"),
+    (r"(gr)e(y(?:s|ed|ing|ish|scale|er|est)?)", r"\1a\2"),
+    (r"(ag)e(ing)", r"\1\2"),
+    (r"(catalog)ue(s|d)?", r"\1\2"),
+    (r"(licen|defen|offen|preten)ce(s?)", r"\1se\2"),
+    (r"(practi)s(e|ed|es|ing)", r"\1c\2"),
+    (r"(acknowledg|judg)e(ments?)", r"\1\2"),
+    (r"(whil)st", r"\1e"),
+    (r"(among)st", r"\1"),
+    (r"(learn)t", r"\1ed"),
+    (r"(s)c(eptic\w*)", r"\1k\2"),
+    (r"(check)-(ups?)", r"\1\2"),                           # 'checkup', as a noun and before a noun
+    (r"(cut)-(offs?)", r"\1\2"),                            # 'cutoff', likewise
+    (r"(per) (cent)", r"\1\2"),
+)
+_BRITISH_RX = re.compile(r"(?i)\b(?:" + "|".join(re.sub(r"\((?!\?)", "(?:", p) for p, _ in _BRITISH) + r")\b")
+
+
+def american_spelling(word):
+    """The American form of a British spelling of _BRITISH, in the letter case of the word given ('Haemoglobin' ->
+    'Hemoglobin'); None for any other word."""
+    word = str(word)
+    for pattern, repl in _BRITISH:
+        if re.fullmatch(pattern, word, re.I):
+            out = re.sub(pattern, repl, word, flags=re.I)
+            if word.isupper():
+                return out.upper()
+            return out[:1].upper() + out[1:] if word[:1].isupper() else out
+    return None
+
+
 # wording that no displayed string may carry (FPG has a message of its own)
 _CLAIMS_RX = re.compile(
     r"(?i)\bindependent\b|\bblinded\b|\bpre-?specified\b|\bfrozen\b|\boutperform\w*|\bsuperior\b|\brobust\w*|"
@@ -888,16 +1011,30 @@ _CLAIMS_RX = re.compile(
     r"\bclinically useful\b|\brule[- ]?out\b|\bfasting subgroup\b|\brestores? calibration\b|"
     r"\bwell[- ]calibrated\b|\bcost[- ]?saving\b|\breduc(?:e|es|ed|ing) testing\b")
 _FPG_RX = re.compile(r"(?i)\bFPG\b")
+# phrases that no displayed string may carry: words that rank the two outcomes (they have equal weight), and glucose
+# named as a plasma measurement (the displays say serum glucose for the hospital records and name no specimen for the
+# survey)
+_RANK_RX = re.compile(r"(?i)\b(?:primary|secondary|main)\s+outcomes?\b|\bco[- ]?primary\b")
+_PLASMA_RX = re.compile(r"(?i)\b(?:fasting\s+)?plasma\s+glucose\b|\bfasting\s+plasma\b")
+# population names and a name of the supplement that no displayed string may carry, and a panel cited in another
+# form than 'Figure 2A' (a lower-case letter, or a letter in brackets, after a figure number)
+_POPULATION_RX = re.compile(r"(?i)\bprimary\s+(?:(?:external|survey)\s+)?populations?\b")
+_DATA_S1_RX = re.compile(r"(?i)\bData\s+S1\b")
+_PANEL_FORM_RX = re.compile(r"\bFigures?\s+S?\d+(?:\s?\([A-Za-z]\)|[a-z]\b)")
+_CAPITAL_TYPE_RX = re.compile(r"[a-z0-9,;]\s+Type [12] diabetes\b")
 _REFERS_TO_TEXT = re.compile(r"(?i)\b(?:the|main) text\b")     # a table or figure is read without the text
 
 
 def text_problems(s, allow=()):
     """Display-rule problems of one displayed string (empty list when it may be shown): a dash or minus sign other
     than the ASCII hyphen, other non-ASCII signs, 'diabetic', 'DM', 'male(s)', 'female(s)', 'patient(s)', 'subject(s)'
-    (except 'subject to'), 'IDDM', 'NIDDM', lower-case 'type 1 diabetes' and 'type 2 diabetes', 'matched', the wording
+    (except 'subject to'), 'IDDM', 'NIDDM', mid-sentence 'Type 1 diabetes' and 'Type 2 diabetes', 'matched', the wording
     that a display must not carry (independent, blinded, outperform, superior, robust,
-    undiagnosed, deployable, rule out, well calibrated, ...), 'FPG', and American spellings. `allow`: phrases removed
-    before the check."""
+    undiagnosed, deployable, rule out, well calibrated, ...), 'FPG', the phrases that rank the two outcomes
+    (_RANK_RX), 'plasma glucose' and 'fasting plasma', 'primary
+    population' (also 'primary external population' and 'primary survey population'), 'Data S1', a panel cited as
+    'Figure 2(a)' or 'Figure 2a', and British spellings (each message begins 'British spelling' and names the
+    American form). `allow`: phrases removed before the check."""
     s = str(s)
     for phrase in allow:
         s = s.replace(phrase, "")
@@ -916,9 +1053,10 @@ def text_problems(s, allow=()):
     if re.search(r"(?i)\bpatients?\b|\bsubjects\b|\bsubject\b(?!\s+to\b)", s):
         out.append("'patient' or 'subject': write 'participant', 'person' or 'people'")
     if re.search(r"(?i)\bN?IDDM\b", s):
-        out.append("'IDDM' or 'NIDDM': write 'Type 1 diabetes' or 'Type 2 diabetes'")
-    if re.search(r"\btype [12] diabetes\b", s):
-        out.append("lower-case 'type 1 diabetes' or 'type 2 diabetes': write 'Type 1 diabetes' or 'Type 2 diabetes'")
+        out.append("'IDDM' or 'NIDDM': write 'type 1 diabetes' or 'type 2 diabetes'")
+    if _CAPITAL_TYPE_RX.search(s):
+        out.append("'Type 1 diabetes' or 'Type 2 diabetes' with a capital inside a sentence: write 'type 1 diabetes' "
+                   "or 'type 2 diabetes'")
     if re.search(r"(?i)\bmatched\b", s):
         out.append("'matched': thresholds are 'set to flag the proportion nearest to that of the rule' in the "
                    "development test set")
@@ -926,10 +1064,20 @@ def text_problems(s, allow=()):
         out.append(f"{m.group(0)!r}: wording that a display must not carry")
     if _FPG_RX.search(s):
         out.append("'FPG': write 'fasting glucose', and only for KNHANES")
-    for m in _AMERICAN_RX.finditer(s):
-        word = m.group(1)
-        brit = next(v for k, v in _AMERICAN.items() if re.fullmatch(f"(?i){k}", word))
-        out.append(f"American spelling {word!r} (British: {brit})")
+    for m in _RANK_RX.finditer(s):
+        out.append(f"{m.group(0)!r}: the two outcomes have equal weight; name each outcome instead")
+    for m in _PLASMA_RX.finditer(s):
+        out.append(f"{m.group(0)!r}: glucose was measured in serum; write 'fasting glucose' for KNHANES and 'same-day "
+                   "serum glucose' for the hospital records")
+    for m in _POPULATION_RX.finditer(s):
+        out.append(f"{m.group(0)!r}: write 'adults without diagnosed or treated diabetes'")
+    if _DATA_S1_RX.search(s):
+        out.append(f"'Data S1': the supplement is {SUPPLEMENT_NAME!r}")
+    for m in _PANEL_FORM_RX.finditer(s):
+        out.append(f"{m.group(0)!r}: cite a panel by an upper-case letter without brackets ('Figure 2A', 'Figure "
+                   "S2A')")
+    for m in _BRITISH_RX.finditer(s):
+        out.append(f"British spelling {m.group(0)!r} (American: {american_spelling(m.group(0))})")
     return out
 
 
@@ -1095,11 +1243,13 @@ INDEX_NAMES = {"table": "tables_index.csv", "figure": "figures_index.csv"}
 INDEX_COLUMNS = {"table": ("id", "target", "order", "title", "file", "sources"),
                  "figure": ("id", "target", "order", "title", "legend", "files", "sources")}
 FIGURE_TYPES = (".pdf", ".png", ".eps", ".tif")
-# a figure saved as separate parts: id -> part letters (Figure 2: (a) ROC, (b) calibration with its histogram). One
+# a figure saved as separate parts: id -> part letters (the four main figures: the flow for each outcome; part a ROC and
+# part b calibration with its histogram, for HbA1c and for glucose; the subgroups for each outcome). One
 # legend and one index row; each part has its own files <id>_<part>.pdf ... and <id>_<part>_text.txt
-FIGURE_PARTS = {"roc_calibration": ("a", "b")}
+FIGURE_PARTS = {"flow": ("a", "b"), "roc_calibration": ("a", "b"), "roc_calibration_glucose": ("a", "b"),
+                "subgroups": ("a", "b")}
 TEXT_SUFFIX = "_text.txt"          # <id>_text.txt: the visible strings of a figure (figstyle.text_inventory_path)
-WORD_CHECKED = (".md", ".txt")     # outputs of write_text that are text (tables, legends, Data S1, figure strings)
+WORD_CHECKED = (".md", ".txt")     # outputs of write_text that are text (tables, legends, supplement, figure strings)
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -1147,17 +1297,88 @@ def label(kind, target, order):
 
 
 def panel_label(panel):
-    """'(a)', '(b)', ...: the label of a figure panel, from its position (0 is '(a)') or its letter. The one form for
-    the top left-hand corner of the panel, for legends and, through panel_ref(), for cross-references."""
-    letter = chr(ord("a") + panel) if isinstance(panel, int) else str(panel)
-    if not re.fullmatch("[a-z]", letter):
+    """'A', 'B', ...: the label of a figure panel, an upper-case letter without brackets, from its position (0 is
+    'A') or its letter (in either case: the part letters of FIGURE_PARTS are the lower-case file suffixes). The one
+    form for a letter drawn in a composite figure, for legends and, through panel_ref(), for cross-references."""
+    letter = chr(ord("A") + panel) if isinstance(panel, int) and not isinstance(panel, bool) else str(panel)
+    if not re.fullmatch("[A-Za-z]", letter):
         raise ValueError(f"no panel label for {panel!r}")
-    return f"({letter})"
+    return letter.upper()
+
+
+def panel_list(panels):
+    """The letters of several panels of one figure: 'A'; 'A and B'; a run of three or more in a row as 'A-D'; any
+    other three or more as 'A, C, and E'. Panels as for panel_label(), each once."""
+    letters = [panel_label(p) for p in panels]
+    if not letters or len(set(letters)) != len(letters):
+        raise ValueError(f"no panel list for {list(panels)!r}")
+    codes = [ord(c) for c in letters]
+    if len(letters) >= 3 and codes == list(range(codes[0], codes[0] + len(codes))):
+        return f"{letters[0]}-{letters[-1]}"
+    return join_and(letters)
 
 
 def panel_ref(target, order, panel):
-    """A cross-reference to a panel: 'Figure 2(a)', 'Figure S2(a)'."""
+    """A cross-reference to a panel: 'Figure 2A', 'Figure S2A'."""
     return label("figure", target, order) + panel_label(panel)
+
+
+def panels_ref(target, order, panels):
+    """A cross-reference to several panels of one figure: 'Figure S1A-D', 'Figure S4A and B' (panel_list)."""
+    return label("figure", target, order) + panel_list(panels)
+
+
+# The names of the supplement and of the checklist file in displayed strings. A note or legend of a main item cites
+# a supplementary item with the name of the supplement after its label; inside the supplement an item is cited by its
+# label alone.
+SUPPLEMENT_NAME = "Supplemental Digital Content 1"
+CHECKLIST_NAME = "Supplemental Digital Content 2"
+_ITEM_LABEL = re.compile(r"(Table|Figure) (S?\d+(?:[A-Z](?:-[A-Z]| and [A-Z]|(?:, [A-Z])+, and [A-Z])?)?)")
+
+
+def join_labels(labels):
+    """Labels of tables and figures as one phrase: 'Table S7'; 'Tables S8 and S9'; 'Tables S8, S9, and S10'; 'Figures
+    2A and S1'; 'Table 3 and Figure S2'. `labels`: one label or a list, each as label(), panel_ref() or panels_ref()
+    writes it; neighbours of one kind share the word 'Tables' or 'Figures'."""
+    labels = [labels] if isinstance(labels, str) else list(labels)
+    groups = []
+    for text in labels:
+        m = _ITEM_LABEL.fullmatch(str(text))
+        if not m:
+            raise ValueError(f"not a table or figure label: {text!r}")
+        if groups and groups[-1][0] == m.group(1):
+            groups[-1][1].append(m.group(2))
+        else:
+            groups.append((m.group(1), [m.group(2)]))
+    if not groups:
+        raise ValueError("no label to join")
+    return join_and(f"{kind}{'s' if len(rest) > 1 else ''} {join_and(rest)}" for kind, rest in groups)
+
+
+def supplement_cite(labels, cited_from):
+    """Supplementary items as a note or legend cites them. cited_from 'main' (a note or legend of a main table or
+    figure): 'Table S7, Supplemental Digital Content 1', 'Tables S8 and S9, Supplemental Digital Content 1'. cited_from
+    'si' (inside the supplement): the labels alone, 'Table S7', 'Tables S8 and S9'. `labels`: one label or a list
+    (join_labels), supplementary items only. There is no default for cited_from, so that every call says where the
+    citation stands."""
+    if cited_from not in TARGETS:
+        raise ValueError(f"cited_from must be 'main' or 'si', not {cited_from!r}")
+    listed = [labels] if isinstance(labels, str) else list(labels)
+    text = join_labels(listed)
+    main = [t for t in listed if not _ITEM_LABEL.fullmatch(str(t)).group(2).startswith("S")]
+    if main:
+        raise ValueError(f"not a supplementary item: {main}")
+    return f"{text}, {SUPPLEMENT_NAME}" if cited_from == "main" else text
+
+
+def supplement_section(number, cited_from):
+    """A section of the supplement as a note or legend cites it: 'Supplemental Digital Content 1, section 1.4' from a
+    main item (cited_from 'main'), 'section 1.4' inside the supplement ('si')."""
+    if cited_from not in TARGETS:
+        raise ValueError(f"cited_from must be 'main' or 'si', not {cited_from!r}")
+    if not re.fullmatch(r"\d+(?:\.\d+)*", str(number)):
+        raise ValueError(f"not a section number: {number!r}")
+    return f"{SUPPLEMENT_NAME}, section {number}" if cited_from == "main" else f"section {number}"
 
 
 def figure_stems(fig_id):

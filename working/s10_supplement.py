@@ -1,5 +1,6 @@
-"""Data S1 (supporting information) assembled from the supplementary table fragments of s08 and the supplementary
-figure fragments of s09: supplement/Supporting_Information.md and supplement/supplement_index.csv.
+"""The supplement (headed 'Supplemental Digital Content 1')
+assembled from the supplementary table fragments of s08 and the supplementary figure fragments of s09:
+supplement/Supporting_Information.md and supplement/supplement_index.csv.
 
 Run once s08 and s09 have written their fragments (it opens output files only, no aggregate table; bytecode writing
 off from the start):
@@ -9,8 +10,10 @@ Reads (outputs of s08 and s09, through display.read_index and plain reads of the
   OUT_ROOT/supplement/tables/tables_index.csv and the <id>.md table fragments it lists
   OUT_ROOT/supplement/figures/figures_index.csv, its <id>.md legend fragments, and whether the <id>.pdf, .png, .eps
   and .tif files it lists exist and are not empty (the images themselves are not opened)
-Writes (both removed first, so that a run that stops leaves no out-of-date Data S1)
-  OUT_ROOT/supplement/Supporting_Information.md: a title line, the contents by purpose (where the sections are, then
+Writes (both removed first, so that a run that stops leaves no out-of-date supplement)
+  OUT_ROOT/supplement/Supporting_Information.md: the head (the heading 'Supplemental Digital Content 1', then the
+  article title and a line 'First author: ...', both as [[TEXT: ...]] placeholders that the manuscript builder
+  fills), the contents by purpose (where the sections are, then
   one line per group of GROUPS, with the short topics of its
   tables and figures), then
     1 Methods details        headings with [[TEXT: ...]] placeholders for the methods text
@@ -34,8 +37,9 @@ fragment and its index row disagree. With --allow-missing (for a partial run) an
 [[MISSING: ...]] placeholder that keeps its number.
 
 Tokens, resolved in the text of this script and in the fragments: {{table:<id>}} -> 'Table S3', {{figure:<id>}} ->
-'Figure S2' (a panel follows the token: {{figure:<id>}}(a) -> 'Figure S2(a)'), {{section:<key>}} -> 'section 1.4'
-(cited elsewhere as 'Data S1, section 1.4'). A token that does not resolve stops the script.
+'Figure S2' (a panel follows the token: {{figure:<id>}}A -> 'Figure S2A'), {{section:<key>}} -> 'section 1.4'
+(cited from a main item as 'Supplemental Digital Content 1, section 1.4'). A token that does not resolve stops the
+script.
 
 Checks of the assembled text (each problem is listed with its place; any problem stops the script):
   words        the word patterns of the optional local file text_patterns.py, through display.word_hits; a number
@@ -43,9 +47,9 @@ Checks of the assembled text (each problem is listed with its place; any problem
                own: such matches are counted in the summary line instead. Without that file the word checks are
                skipped, and display says so in one line
   display      display.text_problems on every line (dashes, other non-ASCII signs, 'diabetic', 'DM', the words
-               for men and women, people and Type 1 and Type 2 diabetes, 'matched', the wording that a display must not
+               for men and women, people and type 1 and type 2 diabetes, 'matched', the wording that a display must not
                carry (independent, blinded, outperform, superior, robust, undiagnosed, FPG, ...),
-               American spellings)
+               British spellings, 'Data S1', a panel cited in another form than 'Figure S2A')
   placeholders no unresolved token, and no [[...]] other than the TEXT and MISSING placeholders
   values       no 'nan', and no table cell that shows a count of 1-9 with its percentage
   units        mg/dL only as the recorded cut-off of the glucose outcome, once, in section 1.4, and in the conversion
@@ -78,7 +82,7 @@ def text_placeholder(what):
 
 
 def ref(kind, key):
-    """Token of a table, figure or section of Data S1 ('{{table:inputs}}'), resolved when the document is rendered."""
+    """Token of a table, figure or section ('{{table:inputs}}'), resolved when the document is rendered."""
     return "{{" + kind + ":" + key + "}}"
 
 
@@ -88,45 +92,51 @@ def lc(text):
 
 
 def refs(items):
-    """Tokens of {kind: keys}, in that order: commas, with 'and' (and no comma) before the last one."""
-    tokens = [ref(kind, key) for kind, keys in items.items() for key in keys]
-    return tokens[0] if len(tokens) == 1 else ", ".join(tokens[:-1]) + " and " + tokens[-1]
+    """Tokens of {kind: keys}, in that order, joined as display.join_and joins a list: 'a and b', and from three
+    items on commas with ', and' before the last one."""
+    return D.join_and(ref(kind, key) for kind, keys in items.items() for key in keys)
+
+
+def panels(key, letters):
+    """Token of a figure with its panels after it, as display.panel_list writes them: panels('decision_curves',
+    'ABCD') -> '{{figure:decision_curves}}A-D', which resolves to 'Figure S2A-D'; one letter gives 'Figure S2A'."""
+    return ref("figure", key) + D.panel_list(letters)
 
 
 # ------------------------------------------------------------------------------------------------ structure
-# where each outcome appears in Data S1 (section 1.4 names them): the items of the secondary outcome alone, and those
-# that show both outcomes, HbA1c first; Tables S1 and S2 (the inputs and their codes) show no outcome
-GLUCOSE_ALONE = {"table": ("performance_glucose", "comparators_glucose"),
-                 "figure": ("flow_glucose", "roc_calibration_glucose")}
-BOTH_OUTCOMES = {"table": ("ensemble_details", "lr_coefficients", "baseline_cohort", "all_adults_baseline",
-                           "model_calibration", "se_thresholds", "comparator_differences", "subgroups",
-                           "sensitivity_analyses", "all_adults_performance", "all_adults_comparators"),
+# where each outcome appears in the supplement (section 1.4 names them): the items that show both outcomes, HbA1c
+# first, and the one that shows HbA1c alone; Tables S1 and S2 (the inputs and their codes) show no outcome
+BOTH_OUTCOMES = {"table": ("ensemble_details", "lr_coefficients", "all_adults_baseline", "model_calibration",
+                           "se_thresholds", "comparator_differences", "subgroups", "sensitivity_analyses",
+                           "all_adults_performance", "all_adults_comparators", "recalibration"),
                  "figure": ("roc_calibration_dev_test", "decision_curves", "shap_summary", "shap_levels")}
-RECORDED_CUT_OFF = "126 mg/dL"      # written once in Data S1, in section 1.4
+HBA1C_ALONE = {"table": ("baseline_hba1c",)}
+RECORDED_CUT_OFF = "126 mg/dL"      # written once in the supplement, in section 1.4
 # section 1: (key, heading, what the paragraph should describe).
 METHODS = (
     ("development", "Development data",
      "Describe the hospital records, the study period, the choice of the index urinalysis and of the same-day blood "
      "test, the adults included, and the split of people into the training and test sets (Figure 1)."),
     ("survey", "KNHANES participants and survey items",
-     "Describe the survey years, the items on diagnosed diabetes, treatment, pregnancy and fasting time with the "
+     "Describe the survey years, the items on diagnosed diabetes, treatment, pregnancy, and fasting time with the "
      "handling of each code, and the two KNHANES populations (Figure 1)."),
     ("dipstick", "Urine dipstick inputs",
      "Describe how each dipstick field was recorded in each source and converted to model values, by source and "
      f"survey year ({ref('table', 'inputs')} and {ref('table', 'knhanes_codes')})."),
     ("outcomes", "Outcomes",
-     f"Describe the primary outcome, {D.OUTCOME_LABELS[D.PRIMARY_OUTCOME]}, the only outcome of the main text, and "
-     f"the secondary outcome, {lc(D.OUTCOME_LABELS[D.SECONDARY_OUTCOME])}, with the measurements of each source "
+     f"Describe the two outcomes, {D.OUTCOME_LABELS[D.MAIN_OUTCOMES[0]]} and "
+     f"{lc(D.OUTCOME_LABELS[D.MAIN_OUTCOMES[1]])}, which have equal weight (HbA1c is shown first, as an order of "
+     "presentation only), with the measurements of each source "
      "(hospital records: same-day HbA1c, and same-day serum glucose, fasting status not recorded; KNHANES: HbA1c, and "
      "fasting glucose after a fast of at least 8 h), values reported beyond a measurement limit, and the unit "
-     f"conversions. Give the glucose cut-off once as it was recorded: recorded values of {RECORDED_CUT_OFF} or more; "
-     f"everywhere else Data S1 gives it as {D.glucose_text(126)}. Give the reason why glucose is the secondary "
-     "outcome, reported in Data S1 only: fasting status is not recorded in the hospital records, so the two data sets "
-     "define the glucose outcome differently. Say where each outcome appears in Data S1: glucose alone in "
-     f"{refs(GLUCOSE_ALONE)}; both outcomes, HbA1c first, in {refs(BOTH_OUTCOMES)}. "
-     f"{ref('table', 'baseline_cohort')} describes the whole development cohort."),
+     f"conversions. Give the glucose cutoff once as it was recorded: recorded values of {RECORDED_CUT_OFF} or more; "
+     f"everywhere else {D.SUPPLEMENT_NAME} gives it as {D.glucose_text(126)}. Say how the glucose outcome differs "
+     "between the data sets: fasting status is not recorded in the hospital records, so the two data sets define the "
+     f"glucose outcome differently. Say where each outcome appears in {D.SUPPLEMENT_NAME}: both outcomes, HbA1c "
+     f"first, in {refs(BOTH_OUTCOMES)}; HbA1c alone in {refs(HBA1C_ALONE)}, which describes the people with an HbA1c "
+     "result (Table 1 describes the whole development cohort)."),
     ("ensemble", "Ensemble model",
-     "Describe the hyperparameter search for each learner, soft voting, isotonic calibration, class weighting and "
+     "Describe the hyperparameter search for each learner, soft voting, isotonic calibration, class weighting, and "
      f"random seeds ({ref('table', 'ensemble_details')})."),
     ("comparison", "Logistic regression models and rules",
      f"Describe the three logistic regression models, how they were fitted, and the two rules "
@@ -135,34 +145,38 @@ METHODS = (
      "Describe how each threshold was set in the development test set (Youden index, 90% and 95% sensitivity, and the "
      "thresholds that flag the proportion nearest to that of each rule, with the rule for ties; "
      f"{ref('table', 'se_thresholds')} gives the operating points at 90% and 95% sensitivity there) and applied "
-     f"unchanged to KNHANES (Table 3, {ref('table', 'all_adults_comparators')} and "
-     f"{ref('table', 'comparators_glucose')}, with the differences from each rule in "
-     f"{ref('table', 'comparator_differences')})."),
+     f"unchanged to KNHANES (Table 3 and {ref('table', 'all_adults_comparators')}, with the differences from each "
+     f"rule in {ref('table', 'comparator_differences')})."),
     ("measures", "Performance measures and confidence intervals",
      "Describe discrimination, calibration-in-the-large, the calibration slope, the observed-to-expected ratio, the "
-     "Brier scores, the bootstrap confidence intervals, the comparison of areas under the curve and the decision "
+     "Brier scores, the bootstrap confidence intervals, the comparison of areas under the curve, and the decision "
      "curves (net benefit from each model's predicted probability as it stands, without recalibration in KNHANES, and "
      "of the fixed alerts at the Youden and 90% and 95% sensitivity thresholds; masked values are gaps, not zero) "
-     f"({ref('table', 'model_calibration')}; {ref('figure', 'roc_calibration_dev_test')}(a)-(d), with HbA1c in (a) and "
-     f"(c) and glucose in (b) and (d); {ref('figure', 'decision_curves')}(a)-(d) for {D.DATASET_LONG['KN_PRIMARY']} "
-     f"and {ref('figure', 'decision_curves')}(e)-(h) for the development test set). Give the formats of the tables and "
-     "figures: a confidence interval as estimate (lower, upper); mean (SD), with age and HbA1c in mmol/mol as whole "
-     "numbers and HbA1c in % and glucose in mmol/L with one decimal; median [quartile 1, quartile 3]; percentages that "
-     "describe people as whole numbers from 10 up and with one decimal under 10 (a share that would round to 100 "
-     "without being 100 keeps one decimal, and a share below 0.05% is shown as <0.1); accuracy measures, prevalence "
-     "and mean predicted risk with one decimal; differences in percentage points and alerts per case with two "
-     "decimals; thresholds with four."),
-    ("additional", "Subgroups, sensitivity analyses and all adults",
-     f"Describe the subgroups by age group, sex and survey period in {D.DATASET_LONG['KN_PRIMARY']} (Figure 3 for "
-     f"HbA1c and {ref('table', 'subgroups')} for both outcomes); the index urinalysis on a health check-up day, the "
-     "survey-weighted estimates and the results within strata of urine glucose "
-     f"({ref('table', 'sensitivity_analyses')}); and the results in {D.DATASET_LONG['KN_ALL']} "
-     f"({refs({'table': ('all_adults_baseline', 'all_adults_performance', 'all_adults_comparators')})})."),
+     f"({ref('table', 'model_calibration')}; {panels('roc_calibration_dev_test', 'ABCD')}, with HbA1c in "
+     f"{D.panel_list('AC')} and glucose in {D.panel_list('BD')}; {panels('decision_curves', 'ABCD')} for "
+     f"{D.DATASET_LONG['KN_PRIMARY']} and {panels('decision_curves', 'EFGH')} for the development test set). Give the "
+     "formats of the tables and figures: a confidence interval as estimate (lower, upper); mean (SD), with age and "
+     "HbA1c in mmol/mol as whole numbers and HbA1c in % and glucose in mmol/L with one decimal; median [quartile 1, "
+     "quartile 3]; mean [2.5th percentile, 97.5th percentile] over the random splits of "
+     f"{ref('table', 'recalibration')}, which is not a confidence interval; percentages that describe people as whole "
+     "numbers from 10 up and with one decimal under 10 (a share that would round to 100 without being 100 keeps one "
+     "decimal, and a share below 0.05% is shown as <0.1); "
+     "accuracy measures, prevalence, and mean predicted risk with one decimal; differences in percentage points and "
+     "alerts per case with two decimals; thresholds with four."),
+    ("additional", "Subgroups, sensitivity analyses, all adults, and recalibration",
+     f"Describe the subgroups by age group, sex, and survey period in {D.DATASET_LONG['KN_PRIMARY']} (Figure 4A for "
+     f"HbA1c and Figure 4B for fasting glucose, and {ref('table', 'subgroups')} for both outcomes); the index "
+     "urinalysis on a health checkup day, the survey-weighted estimates, and the results within strata of urine "
+     f"glucose ({ref('table', 'sensitivity_analyses')}); the results in {D.DATASET_LONG['KN_ALL']} "
+     f"({refs({'table': ('all_adults_baseline', 'all_adults_performance', 'all_adults_comparators')})}); and the "
+     f"recalibration of the ensembles within {D.DATASET_LONG['KN_PRIMARY']}: the random splits into a fitting half "
+     "and an evaluation half, the two updates fitted in the fitting half, and the summaries over the splits, which "
+     f"are not confidence intervals ({ref('table', 'recalibration')})."),
     ("explanation", "SHAP values",
      "Describe the sample of the development test set, the base learners explained (the mean log odds of the 15 base "
-     "learners, before the isotonic calibration step), the scale of the values and how they were summarised; SHAP "
-     f"values show associations within the models only ({ref('figure', 'shap_summary')}(a) for HbA1c and "
-     f"{ref('figure', 'shap_summary')}(b) for glucose, and {ref('figure', 'shap_levels')}(a) and (b))."),
+     "learners, before the isotonic calibration step), the scale of the values, and how they were summarized; SHAP "
+     f"values show associations within the models only ({panels('shap_summary', 'A')} for HbA1c and "
+     f"{panels('shap_summary', 'B')} for glucose, and {panels('shap_levels', 'AB')})."),
     ("counts", "Small counts",
      "Describe how counts of 1-9 are shown and how sparse levels are pooled for display."),
     ("software", "Software", "Give the software and package versions."),
@@ -175,27 +189,24 @@ METHODS = (
 TABLES = (
     ("inputs", "Inputs and their coding"),
     ("knhanes_codes", "KNHANES dipstick codes by survey year"),
-    ("ensemble_details", "Training and hyperparameters of the ensemble"),
+    ("ensemble_details", "Training and hyperparameters of the ensembles"),
     ("lr_coefficients", "Coefficients of the logistic regression models"),
-    ("baseline_cohort", "The whole development cohort and KNHANES adults without diagnosed or treated diabetes"),
+    ("baseline_hba1c", "The people with an HbA1c result"),
     ("all_adults_baseline", "All eligible KNHANES adults"),
-    ("model_calibration", "Calibration and Brier scores of the four models"),
+    ("model_calibration", "Calibration and Brier scores of the ensembles and logistic regression models"),
     ("se_thresholds", "Operating points at 90% and 95% sensitivity in the development test set"),
     ("comparator_differences", "Differences between each model threshold and its rule"),
     ("subgroups", "Results by subgroup"),
     ("sensitivity_analyses", "Sensitivity analyses"),
     ("all_adults_performance", "Performance of the models"),
     ("all_adults_comparators", "Rules and model thresholds"),
-    ("performance_glucose", "Performance of the models"),
-    ("comparators_glucose", "Rules and model thresholds"),
+    ("recalibration", "Recalibration of the ensembles within KNHANES"),
 )
 FIGURES = (
     ("roc_calibration_dev_test", "Discrimination and calibration in the development test set"),
     ("decision_curves", "Decision curves"),
     ("shap_summary", "Mean absolute SHAP values of the inputs"),
     ("shap_levels", "Mean SHAP values at each level of the inputs"),
-    ("flow_glucose", "Flow of participants"),
-    ("roc_calibration_glucose", "Discrimination and calibration"),
 )
 # the sections in order: (key, heading, kind of the entries, entries)
 STRUCTURE = (
@@ -203,21 +214,26 @@ STRUCTURE = (
     ("tables", "Supplementary tables", "table", TABLES),
     ("figures", "Supplementary figures", "figure", FIGURES),
 )
-HEAD = "# Data S1\n\nSupporting information for: " + text_placeholder("title of the article")
-# the contents at the head of Data S1, a short map by purpose: where the sections are, then one line per group,
+# the head of the file: the heading, the article title and the first author, the last two as placeholders that the
+# manuscript builder fills (TITLE_TEXT and FIRST_AUTHOR_TEXT are the instruction texts it looks for)
+TITLE_TEXT = "title of the article"
+FIRST_AUTHOR_TEXT = "first author of the article"
+FIRST_AUTHOR_LEAD = "First author: "
+HEAD = "\n\n".join((f"# {D.SUPPLEMENT_NAME}", text_placeholder(TITLE_TEXT),
+                    FIRST_AUTHOR_LEAD + text_placeholder(FIRST_AUTHOR_TEXT)))
+# the contents at the head of the supplement, a short map by purpose: where the sections are, then one line per group,
 # as (group, its tables, its figures). Every table and figure has one group, in
 # the order of its number; the full titles are in the document and in supplement_index.csv.
-CONTENTS_LEAD = (f"The methods details are in {ref('section', 'methods')}, the tables in {ref('section', 'tables')} "
+CONTENTS_LEAD = (f"The methods details are in {ref('section', 'methods')}, the tables in {ref('section', 'tables')}, "
                  f"and the figures in {ref('section', 'figures')}. By purpose:")
 GROUPS = (
     ("Inputs and models", ("inputs", "knhanes_codes", "ensemble_details", "lr_coefficients"),
      ("shap_summary", "shap_levels")),
-    ("People", ("baseline_cohort", "all_adults_baseline"), ()),
+    ("People", ("baseline_hba1c", "all_adults_baseline"), ()),
     ("More results, both outcomes", ("model_calibration", "se_thresholds", "comparator_differences", "subgroups",
                                      "sensitivity_analyses"), ("roc_calibration_dev_test", "decision_curves")),
     ("All eligible KNHANES adults", ("all_adults_performance", "all_adults_comparators"), ()),
-    ("Secondary outcome, glucose", ("performance_glucose", "comparators_glucose"),
-     ("flow_glucose", "roc_calibration_glucose")),
+    ("Recalibration", ("recalibration",), ()),
 )
 
 # ------------------------------------------------------------------------------------------------ text checks
@@ -232,7 +248,7 @@ PIPE = re.compile(r"(?<!\\)\|")
 
 
 class AssemblyError(ValueError):
-    """Data S1 cannot be assembled; the message lists every problem found."""
+    """The supplement cannot be assembled; the message lists every problem found."""
 
     def __init__(self, what, problems):
         super().__init__(f"{what} ({len(problems)} problem(s)):\n  " + "\n  ".join(problems))
@@ -246,7 +262,7 @@ def _require(condition, message):
 
 # ------------------------------------------------------------------------------------------------ numbering
 def numbering(structure=None):
-    """Numbers of Data S1: ({(kind, id): n} for tables and figures, {section key: '1' or '1.4'} in document order).
+    """The numbers: ({(kind, id): n} for tables and figures, {section key: '1' or '1.4'} in document order).
     Sections carry no S, so that their numbers differ from the labels of the tables and figures (Table S1)."""
     structure = STRUCTURE if structure is None else structure
     numbers, sections = {}, {}
@@ -263,7 +279,7 @@ def numbering(structure=None):
 def check_structure(structure=None, head=None, groups=None):
     """Stop (ValueError) unless STRUCTURE has the sections text, table, figure in that order, unique slug keys and ids,
     tokens in its own text that all resolve, and each table and figure in one group of GROUPS, in the order of its
-    number."""
+    number, with no group left empty."""
     structure = STRUCTURE if structure is None else structure
     head = HEAD if head is None else head
     groups = GROUPS if groups is None else groups
@@ -280,6 +296,8 @@ def check_structure(structure=None, head=None, groups=None):
             if len(item) != (3 if s[2] == "text" else 2) or not all(isinstance(x, str) and x.strip() for x in item):
                 problems.append(f"entry {item!r} of section {s[0]!r} has the wrong form")
     numbers, sections = numbering(structure)
+    problems += [f"group {group[0]!r} of GROUPS has no table and no figure" for group in groups
+                 if not any(group[j] for j in range(1, len(KINDS) + 1))]
     for j, kind in enumerate(KINDS, 1):
         listed = [fid for group in groups for fid in group[j]]
         problems += [f"{kind} {fid!r} of GROUPS is not in STRUCTURE" for fid in listed if (kind, fid) not in numbers]
@@ -391,7 +409,7 @@ def match_structure(found, allow_missing=False, structure=None):
             if fid not in expected:
                 problems.append(f"{kind} {fid!r} ({label} of {WRITERS[kind]}) is not in STRUCTURE of s10_supplement.py")
             elif frag.order != expected[fid]:
-                problems.append(f"{kind} {fid!r} is {label} in its index, but Data S1 numbers it "
+                problems.append(f"{kind} {fid!r} is {label} in its index, but the supplement numbers it "
                                 f"{D.label(kind, 'si', expected[fid])}: give it order {expected[fid]} in "
                                 f"{WRITERS[kind]} (or change STRUCTURE)")
         missing += [(kind, fid) for fid, _n in sorted(expected.items(), key=lambda kv: kv[1]) if fid not in found[kind]]
@@ -404,7 +422,7 @@ def match_structure(found, allow_missing=False, structure=None):
 
 # ------------------------------------------------------------------------------------------------ document
 class Doc:
-    """Data S1 written in STRUCTURE order: headings, paragraphs and placed fragments, each kept as a part with its
+    """The supplement in STRUCTURE order: headings, paragraphs and placed fragments, each kept as a part with its
     place (for messages); tokens are resolved when the parts are rendered. Also collects the rows of
     supplement_index.csv and the topics of the contents by purpose."""
 
@@ -467,13 +485,13 @@ class Doc:
 
     def render(self, head):
         """[(place, markdown)] of the whole document in order, tokens resolved."""
-        _require(not self._sections_left and not any(self._left.values()), "Data S1 is not complete")
+        _require(not self._sections_left and not any(self._left.values()), "the supplement is not complete")
         parts = [("title", head), (CONTENTS_HEADING, self.contents())] + self.parts
         return [(place, self.resolve(md).strip()) for place, md in parts]
 
 
 def build(found, structure=None):
-    """The Doc of Data S1 from the fragments found (missing ones as placeholders)."""
+    """The Doc of the supplement from the fragments found (missing ones as placeholders)."""
     structure = STRUCTURE if structure is None else structure
     doc = Doc(structure)
     for key, heading, kind, items in structure:
@@ -497,7 +515,7 @@ def _cells(line):
 
 
 def check_part(place, text):
-    """(problems, numbers exempted) of one rendered part of Data S1 or of the index file: the word patterns through
+    """(problems, numbers exempted) of one rendered part of the document or of the index file: the word patterns through
     display.word_hits (a number that a pattern names is data in a numeric table cell or on a line of its own),
     then this script's checks of each line."""
     hits, exempt = D.word_hits(text)
@@ -523,7 +541,7 @@ def check_layout(text, structure=None):
     numbers, sections = numbering(structure)
     problems = []
     heads = re.findall(r"(?m)^(#+) (.*)$", text)
-    want = [("#", "Data S1"), ("##", CONTENTS_HEADING)]
+    want = [("#", D.SUPPLEMENT_NAME), ("##", CONTENTS_HEADING)]
     titles = {**{s[0]: s[1] for s in (structure or STRUCTURE)},
               **{item[0]: item[1] for s in (structure or STRUCTURE) if s[2] == "text" for item in s[3]}}
     want += [("###" if "." in n else "##", f"{n} {titles[k]}") for k, n in sections.items()]
@@ -542,7 +560,7 @@ def check_layout(text, structure=None):
 
 
 def check_units(parts, structure=None):
-    """Problems of mg/dL in the rendered parts of Data S1 and the index file: it stands once, as the recorded cut-off
+    """Problems of mg/dL in the rendered parts and the index file: it stands once, as the recorded cut-off
     in the section of the outcomes, and otherwise only in the conversion note of a table with a converted glucose mean
     or SD."""
     _, sections = numbering(structure)
@@ -574,12 +592,12 @@ def output_paths():
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Assemble Data S1 from the supplementary fragments of s08 and s09.")
+    ap = argparse.ArgumentParser(description="Assemble the supplement from the supplementary fragments of s08 and s09.")
     ap.add_argument("--allow-missing", action="store_true",
                     help="for a partial run: show an id of STRUCTURE without a fragment as a placeholder")
     a = ap.parse_args(argv)
 
-    for p in output_paths():        # first, so that a run that stops (STRUCTURE too) leaves no out-of-date Data S1
+    for p in output_paths():        # first, so that a run that stops (STRUCTURE too) leaves no out-of-date supplement
         if os.path.exists(p):
             os.remove(p)
     check_structure()
@@ -605,14 +623,14 @@ def main(argv=None):
     problems += check_units(parts + [(SUPPLEMENT_INDEX, table)])
     problems += check_layout(text)
     if problems:
-        raise AssemblyError("Data S1 breaks the text rules", problems)
+        raise AssemblyError("the supplement breaks the text rules", problems)
 
     md_path, index_path = output_paths()
     D.write_text(md_path, text)
     D.write_text(index_path, table)
     n_text = len(re.findall(r"\[\[TEXT: ", text))
-    summary = (f"s10_supplement: Data S1 with {len(TABLES)} tables and {len(FIGURES)} figures in {len(STRUCTURE)} "
-               f"sections ({len(METHODS)} methods subsections); {n_text} text placeholders")
+    summary = (f"s10_supplement: {D.SUPPLEMENT_NAME} with {len(TABLES)} tables and {len(FIGURES)} figures in "
+               f"{len(STRUCTURE)} sections ({len(METHODS)} methods subsections); {n_text} text placeholders")
     if missing:
         summary += f"; {len(missing)} missing fragment(s) shown as placeholders"
     if exempt:

@@ -2,10 +2,10 @@
 the Okabe-Ito colours, no transparency, column widths (84 mm single column, 174 mm double column), and the checks
 that run before a figure is saved.
 
-Two styles. STYLE, in force from import, is that of the Data S1 figures (text of 7-8 pt). MAIN_STYLE is that of the main
-figures: Arial, all visible text at least 12 pt and all lines at least 1.5 pt at the
+Two styles. STYLE, in force from import, is that of the supplementary figures (text of 7-8 pt). MAIN_STYLE is that of
+the main figures: Arial, all visible text at least 12 pt and all lines at least 1.5 pt at the
 file's native size, on a canvas of MAIN_CANVAS. A figure takes it by being made, drawn and saved inside a block:
-    with F.main_style("flow"):           # or F.style_for(target, canvas), for a builder shared with a Data S1 twin
+    with F.main_style("flow"):           # or F.style_for(target, canvas), for a builder shared with the supplement
         fig = F.new_figure(260, 345, layout=None)
         ...
         paths = F.save_all(fig, D.figure_base("flow", "main"))
@@ -13,7 +13,8 @@ file's native size, on a canvas of MAIN_CANVAS. A figure takes it by being made,
 save_all(fig, base) checks the figure (assert_opaque, assert_no_collisions, black text, and display.text_problems
 and display.forbidden_problems on every visible string, which include texts taken from the aggregate tables such as
 the flow labels; inside a main_style() block also main_style_problems, the font, sizes and line widths of every visible
-artist), then writes base.pdf, base.png (300 dpi), base.eps (vector; checked by eps_problems: no
+artist, and heading_problems, no title, panel letter or figure number inside the image), then writes base.pdf,
+base.png (300 dpi), base.eps (vector; checked by eps_problems: no
 raster; its text is outlines, see below) and base.tif (300 dpi, LZW), plus base_text.txt
 (the visible strings, one per line, for the word
 checks). PNG and TIFF come from one 300 dpi rendering and are RGB without an alpha
@@ -39,6 +40,7 @@ from cycler import cycler  # noqa: E402
 from matplotlib import colors as mcolors  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 from matplotlib import pyplot as plt  # noqa: E402
+from matplotlib import transforms as mtransforms  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.axis import Axis  # noqa: E402
 from matplotlib.collections import Collection, LineCollection, PathCollection, PolyCollection  # noqa: E402
@@ -113,8 +115,8 @@ apply()
 # the main figures; sizes at the file's native size
 MAIN_FONT = "Arial"
 MAIN_TEXT_PT, MAIN_LINE_PT = 12.0, 1.5
-# the largest (width, height) in mm: 'panel' for Figures 2(a), 2(b) and 3, 'flow' for Figure 1, since 12 pt cannot fit
-# in 180 mm there
+# the largest (width, height) in mm: 'panel' for the parts of Figures 2, 3 and 4, 'flow' for those of
+# Figure 1, since 12 pt cannot fit in 180 mm there
 MAIN_CANVAS = {"panel": (180.0, MAX_HEIGHT_MM), "flow": (260.0, 345.0)}
 MAIN_STYLE = {
     **STYLE, "font.sans-serif": [MAIN_FONT], "font.size": MAIN_TEXT_PT, "axes.titlesize": MAIN_TEXT_PT,
@@ -146,7 +148,7 @@ def main_style(canvas="panel"):
 
 
 def style_for(target, canvas="panel"):
-    """The block of a figure of `target`, for a builder shared by a main figure and its Data S1 twin: main_style(canvas)
+    """The block of a figure of `target`, for a builder shared by a main and a supplementary figure: main_style(canvas)
     for 'main'; for 'si' a block that changes nothing, since STYLE is in force outside main_style()."""
     if target not in D.TARGETS:
         raise ValueError(f"target must be one of {D.TARGETS}")
@@ -154,12 +156,12 @@ def style_for(target, canvas="panel"):
 
 
 def text_pt(si_pt, main_pt=MAIN_TEXT_PT):
-    """A text size set by hand in a shared builder: `si_pt` in the Data S1 style, `main_pt` inside main_style()."""
+    """A text size set by hand in a shared builder: `si_pt` in the style STYLE, `main_pt` inside main_style()."""
     return main_pt if _CANVAS else si_pt
 
 
 def line_pt(si_pt, main_pt=MAIN_LINE_PT):
-    """A line width set by hand in a shared builder: `si_pt` in the Data S1 style, `main_pt` inside main_style()."""
+    """A line width set by hand in a shared builder: `si_pt` in the style STYLE, `main_pt` inside main_style()."""
     return main_pt if _CANVAS else si_pt
 
 
@@ -251,9 +253,16 @@ def text_colour_problems(fig):
 
 
 # ------------------------------------------------------------------------------------------------ text placement
-def _axes_name(fig, ax):
-    title = ax.get_title(loc="left") or ax.get_title() or ax.get_title(loc="right")
+def axes_name(fig, ax):
+    """How the messages of the checks name an axes: its number in the figure and the start of its heading (its panel
+    letter and title, or its left, centre or right title), as in "axes 2 'A  Same-day HbA1c'"; 'axes 2' for an axes
+    without one, such as the panels of a main figure."""
+    letter, text = panel_heading(ax)
+    title = "  ".join(t for t in (letter, text) if t) or ax.get_title() or ax.get_title(loc="right")
     return f"axes {fig.axes.index(ax) + 1}" + (f" {title[:24]!r}" if title else "")
+
+
+_axes_name = axes_name
 
 
 def _in_view(t, ax, axis):
@@ -397,6 +406,82 @@ def text_outside_box(text, patch, pad_pt=1.0):
     px = pad_pt * fig.dpi / 72.0
     tb, pb = text.get_window_extent(r), patch.get_window_extent(r)
     return tb.x0 < pb.x0 + px or tb.x1 > pb.x1 - px or tb.y0 < pb.y0 + px or tb.y1 > pb.y1 - px
+
+
+# ------------------------------------------------------------------------------------------------ panels
+PANEL_GAP = 0.75             # room between the letter of a panel and its title, in units of the font size
+
+
+def panel_title(ax, panel, text=""):
+    """Label one panel of a composite figure (one image with several panels): its letter (display.panel_label: 'A',
+    'B', ...) in bold at the top left-hand corner of the panel, as the left title of the axes, and after it, on the same
+    baseline, the title of the panel in the regular weight. The title is a text of its own, so the list of visible
+    strings holds the letter and the title on two lines; it stands above the plotting area and is exempt from the
+    check of texts over plotted marks (SKIP_CHECK). Returns (the Text of the letter, the Text of the title, or None
+    without a title). A main figure is saved one panel to a file and has neither (heading_problems)."""
+    fig = ax.get_figure()
+    letter = ax.set_title(D.panel_label(panel), loc="left", fontweight="bold", y=1.0)
+    old = getattr(ax, "_panel_title", None)
+    if old is not None:
+        old.remove()
+    title = None
+    if text:
+        width, _height, _descent = fig.canvas.get_renderer().get_text_width_height_descent(
+            letter.get_text(), letter.get_fontproperties(), ismath=False)
+        shift = width / fig.dpi + PANEL_GAP * letter.get_fontsize() / 72             # inches
+        title = ax.text(0.0, 1.0, str(text), ha="left", va="baseline", fontsize=letter.get_fontsize(), gid=SKIP_CHECK,
+                        transform=(ax.transAxes + ax.titleOffsetTrans
+                                   + mtransforms.ScaledTranslation(shift, 0.0, fig.dpi_scale_trans)))
+    ax._panel_title = title
+    return letter, title
+
+
+def panel_heading(ax):
+    """(letter, title) of a panel labelled by panel_title(); for any other axes (its left title, '')."""
+    title = getattr(ax, "_panel_title", None)
+    return ax.get_title(loc="left"), title.get_text() if title is not None else ""
+
+
+# A line of the visible strings of a figure that is a panel letter: a single letter in brackets, or one from A to L in
+# either case, also with a full stop, colon or comma after it ('A', 'b', '(a)', 'B.'; 'n', a number of people, is not
+# one). A line that begins with a panel letter before its title ('(a) HbA1c', 'A  HbA1c', 'A, HbA1c'). A line that
+# begins with a figure number ('Figure 2', 'Fig. 2A').
+_PANEL_LETTER = re.compile(r"(?:\([A-Za-z]\)|[A-La-l])[.:,]?")
+_PANEL_LEAD = re.compile(r"\([A-Za-z]\)\s*\S|[A-L](?:[.:,]\s+|\s{2,})\S")
+_FIGURE_LEAD = re.compile(r"(?i)figures?(?![a-z])|fig\.?\s*S?\d")
+
+
+def panel_text_problems(lines):
+    """What the visible strings of one main panel (the lines of its base_text.txt) may not hold: a line that is a panel
+    letter or begins with one before a title, and a line that begins with 'Figure'. A list of messages."""
+    out = []
+    for line in lines:
+        text = str(line).strip()
+        if _PANEL_LETTER.fullmatch(text) or _PANEL_LEAD.match(text):
+            out.append(f"a panel letter inside the image: {text[:30]!r}")
+        elif _FIGURE_LEAD.match(text):
+            out.append(f"a figure number inside the image: {text[:30]!r}")
+    return out
+
+
+def heading_problems(fig, texts=None):
+    """What a main figure may not carry inside the image, since each of its panels is a file of its own that is named
+    and numbered outside the image: a title (a title of the figure, or a title of an axes in any of its three places),
+    a panel letter and a figure number (panel_text_problems on the visible strings, one line each as base_text.txt
+    lists them; `texts`: those strings when the caller has them already). What tells one panel from another stands in
+    its axis labels and its key. A list of messages (empty when the figure is clear)."""
+    out = []
+    top = getattr(fig, "_suptitle", None)
+    if top is not None and top.get_visible() and top.get_text().strip():
+        out.append(f"figure | a title inside the image: {top.get_text()[:30]!r}")
+    for ax in fig.axes:
+        if not ax.get_visible():
+            continue
+        for t in (ax.title, getattr(ax, "_left_title", None), getattr(ax, "_right_title", None)):
+            if t is not None and t.get_visible() and t.get_text().strip():
+                out.append(f"axes {fig.axes.index(ax) + 1} | a title inside the image: {t.get_text()[:30]!r}")
+    texts = figure_texts(fig) if texts is None else texts
+    return out + panel_text_problems("\n".join(texts).splitlines())
 
 
 # ------------------------------------------------------------------------------------------------ main figures
@@ -592,8 +677,9 @@ def save_all(fig, base, check=True, collisions=True, marks=True, allow=()):
     (check=True): opacity, black text, text placement (collisions, marks), and display.text_problems (`allow`:
     phrases it skips) and display.forbidden_problems on every visible string; the word check of the text inventory
     (display.write_text) runs even with check=False. A figure of the main folder is saved inside a main_style() block,
-    and no other figure is: main_style_problems(), transparency_problems() and eps_problems(eps, canvas) then stop it
-    even with check=False, and the EPS of every figure passes eps_problems(eps). eps_problems reads the drawing with
+    and no other figure is: main_style_problems(), transparency_problems(), heading_problems() (no title, panel letter
+    or figure number inside the image) and eps_problems(eps, canvas) then stop it even with check=False, and the EPS of
+    every figure passes eps_problems(eps). eps_problems reads the drawing with
     fonts; base.eps is that drawing with its text as outlines (see the module text) and must pass eps_problems and
     outline_problems too. The layout of the last check draw is kept for the four files (layout engine 'none' from then
     on)."""
@@ -606,7 +692,8 @@ def save_all(fig, base, check=True, collisions=True, marks=True, allow=()):
         raise AssertionError(f"{os.path.basename(base)}: a figure of the main folder is saved inside main_style(), and "
                              "no other figure is")
     texts = figure_texts(fig)
-    problems = main_style_problems(fig, canvas) + transparency_problems(fig) if canvas else []
+    problems = (main_style_problems(fig, canvas) + transparency_problems(fig) + heading_problems(fig, texts)
+                if canvas else [])
     if check:
         assert_opaque(fig)
         problems += text_colour_problems(fig)

@@ -1,4 +1,4 @@
-"""Run wrapper and output helpers for the scripts that read individual-level data (s00-s07).
+"""Run wrapper and output helpers for the scripts that read individual-level data (s00-s07 and s18).
 
 These scripts are run by the data holder in a terminal, with standard output sent to logs/ and standard error to
 cache/:

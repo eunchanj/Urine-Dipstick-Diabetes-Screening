@@ -22,8 +22,9 @@ is removed when a run starts, so a run that stops leaves none)
   lo, hi         the source cells of the 95% CI when the key has one; blank otherwise
   display        the value as the text may quote it: the estimate, then '(lo, hi)' when lo and hi are given ('+'
                  before a positive difference, never before a bound); counts with thousands separators and '<10' for
-                 1-9; proportions as percentages without the % sign; P values '<0.001' below 0.001; 'NA' for a blank
-                 cell
+                 1-9; proportions as percentages without the % sign; P values without a zero before the decimal
+                 point, as display.fmt_p writes them ('.006', '.04', '<.001' below .001, '>.99' above .99); 'NA' for
+                 a blank cell
   unit           unit of display (persons, %, percentage points, years, hours, mmol/L, mg/dL, mmol/mol, ...); blank
                  for the AUROC, O:E and other ratios
   source_file    the aggregate table
@@ -53,9 +54,9 @@ that describes people, display.fmt_share, a whole number from 10 up and one deci
       is shown as '<0.1'
   baseline.<S>.<D>.<input>.<group>.n | .pct (people)              the dipstick rows of Tables 1, S1 and S5
       the display groups of s08_tables.level_plans for the sample S of baseline_characteristics.csv (DIPSTICK_KEYS):
-        S = ANY (Tables S1 and S5): every input, for D = DEV_TRAIN, DEV_TEST, KN_PRIMARY, KN_ALL and DEV (urine pH and
+        S = ANY (Tables 1 and S1): every input, for D = DEV_TRAIN, DEV_TEST, KN_PRIMARY, KN_ALL and DEV (urine pH and
           specific gravity: DEV and KN_ALL);
-        S = A1C (s08_tables.TABLE1_SAMPLE; Table 1, the people with an HbA1c result): the inputs that Table 1 shows
+        S = A1C (s08_tables.HBA1C_SAMPLE; Table S5, the people with an HbA1c result): the inputs that Table S5 shows
           by level (the plans that level_plans keeps for the sample; an input whose only safe grouping is one group of
           every level, s08_tables.left_out, has no key), for its columns D = DEV_TRAIN, DEV_TEST and KN_PRIMARY
           (s08_tables.BASELINE_TABLE_KEYS), such as baseline.A1C.DEV_TEST.ua_glucose.trace_or_1plus.n.
@@ -68,8 +69,8 @@ that describes people, display.fmt_share, a whole number from 10 up and one deci
       not show (DEV and KN_ALL of sample A1C), since s08 plans the five columns of a sample together. A group shown as
       '<10' has its .n key only.
   baseline.<S>.<D>.<ua_pH|ua_sg>.median | .q1 | .q3 (pH 1, specific gravity 3)   the median [quartile 1, quartile 3]
-      rows: S = ANY for DEV_TRAIN, DEV_TEST, KN_PRIMARY, KN_ALL (Tables S5 and S6); S = A1C for DEV_TRAIN, DEV_TEST,
-      KN_PRIMARY (Table 1)
+      rows: S = ANY for DEV_TRAIN, DEV_TEST, KN_PRIMARY, KN_ALL (Tables 1 and S6); S = A1C for DEV_TRAIN, DEV_TEST,
+      KN_PRIMARY (Table S5)
   baseline.ANY.KN_ALL.ua_sg.above_1_030.n | .pct (people)         eligible adults with a specific gravity above 1.030
       (derived: the sum of those levels; Table S1 shows them in intervals)
   train.<O>.<column>                                              train_summary.csv; prevalence_train (people), as
@@ -104,10 +105,16 @@ that describes people, display.fmt_share, a whole number from 10 up and one deci
       trace_or_more), one row per stratum of Table S11: ENS with the metrics above; LR_AGESEX and LR11 auroc only
       (their n and events repeat ENS)
   shap.<O>.<D>.n_records | n_learners; shap.<O>.<D>.<input>.rank | mean_abs (3, log-odds)       shap_summary.csv
+  recal.<O>.<D>.<M>.n | events | n_fit | events_fit | n_eval | events_eval | n_splits      recalibration.csv
+      (from the first row of the outcome; s11 stops when the rows of an outcome differ in these cells)
+  recal.<O>.<D>.<M>.<tag>.threshold_prob     the threshold probabilities of the net benefit rows, tags as for dca
+  recal.<O>.<D>.<M>.<state>.<measure>.mean | p025 | p975    state AS_VALIDATED, INTERCEPT or INTERCEPT_SLOPE; oe,
+      citl, slope, fit_intercept, fit_slope (2), brier, scaled_brier (3); net benefit as <state>.nb.<tag> (4). Each
+      summary over the splits is a key of its own, never shown as 'estimate (lower, upper)'
 
 Left out, following the display rules (counted as withheld in the summary line)
   - the reasons of a flow step when one of them is masked or blank: the step's excluded count stands for them, as the
-    single age box of Figures 1 and S5 does; otherwise the masked reason follows by subtraction;
+    single age box of Figure 1 does; otherwise the masked reason follows by subtraction;
   - the levels of a variable of Tables 1, S5 and S6, in any sample and dataset (with the measured and not measured
     rows of glucose, HbA1c and fasting time) when one of them is masked or blank (s11 stops when one of those two rows
     is missing);
@@ -115,7 +122,7 @@ Left out, following the display rules (counted as withheld in the summary line)
     outcome, dataset and model), when one group's count is masked or blank: the counts of every group and the rates
     that carry them (prevalence, O:E), since the totals of the groups are given by other tables (s11 stops when a
     group of CHECKUP_DAY or UGLU_STRATUM has no row). This is more than the displays hide (Tables S10 and S11 hide
-    only the cells that s08_tables.hide_for_block picks, Figure 3 the column of the subgroup variable), so a value they
+    only the cells that s08_tables.hide_for_block picks, Figure 4 the column of the subgroup variable), so a value they
     show can have no key here, and the text does not quote it;
   - in the KN_ALL urine glucose strata of an outcome, when KN_ALL less KN_PRIMARY gives 1-9 people, events or
     non-events in a stratum (s08_tables.nested_problems): what Table S11 leaves out of these counts-only rows, the
@@ -126,10 +133,11 @@ Left out, following the display rules (counted as withheld in the summary line)
     Table S11 (s08_tables.weighted_hidden); its mean predicted risk, AUROC and O:E stay;
   - the count of eligible adults above a specific gravity of 1.030 when one of its levels is masked.
 Not taken: the cohort_checks.csv items outside CHECK_ITEMS (among them the HbA1c comparator rows, which are not
-published), the dipstick levels of the GLU sample and those of the A1C sample that Table 1 does not show (its DEV and
-KN_ALL columns, an input left out of Table 1), the confusion counts tp, fp, tn and fn (the tables show rates: only the
-note of a row whose rates are not shown, s08_tables.counts_note in Tables 3, S13 and S15, gives that row's counts, and
-the text does not quote them; the urine glucose strata of Table S11, the people the urine glucose rule flags and does
+published), the dipstick levels of the GLU sample and those of the A1C sample that Table S5 does not show (its DEV and
+KN_ALL columns, an input left out of Table S5), the confusion counts tp, fp, tn and fn (the tables show rates: only
+the note of a row with a count of 1-9, s08_tables.counts_note in Tables 3 and S13, gives that row's counts, and the
+text does not quote them, nor what the cells of that row show instead of its rates, s08_tables.rate_bounds: the rate
+keys of that row stay blank; the urine glucose strata of Table S11, the people the urine glucose rule flags and does
 not flag, have their own sens keys), and rows that repeat another table (the ENS rows of model_comparison.csv, the
 MATCH rows of operating_points.csv, which comparators_alert.csv repeats, the 'All' rows of subgroups.csv).
 """
@@ -234,13 +242,13 @@ CONTINUOUS = {
 MEASURED = ("glucose", "hba1c", "fast_hours")      # their blank-level row counts the persons with a value
 UNMEASURED = {"glucose": "(not measured)", "hba1c": "(not measured)", "fast_hours": "(missing)"}  # the other row
 # the samples whose dipstick rows the tables show, with the columns (keys of s08_tables.LEVEL_COLUMNS) that have keys:
-# ANY (Tables S1 and S5) every column of its plans; Table 1's sample (A1C) the columns of Table 1
-DIPSTICK_KEYS = {"ANY": tuple(T.LEVEL_COLUMNS), T.TABLE1_SAMPLE: T.BASELINE_TABLE_KEYS}
+# ANY (Tables 1 and S1) every column of its plans; the sample of Table S5 (A1C) the columns of Table S5
+DIPSTICK_KEYS = {"ANY": tuple(T.LEVEL_COLUMNS), T.HBA1C_SAMPLE: T.BASELINE_TABLE_KEYS}
 # dipstick rows of Tables 1, S5 and S6 shown as median [quartile 1, quartile 3]: input -> decimals, and the datasets of
 # those tables by sample
 MEDIAN_INPUTS = {"ua_pH": 1, "ua_sg": 3}
 MEDIAN_DATASETS = {"ANY": ("DEV_TRAIN", "DEV_TEST", "KN_PRIMARY", "KN_ALL"),
-                   T.TABLE1_SAMPLE: tuple(T.LEVEL_COLUMNS[k] for k in T.BASELINE_TABLE_KEYS)}
+                   T.HBA1C_SAMPLE: tuple(T.LEVEL_COLUMNS[k] for k in T.BASELINE_TABLE_KEYS)}
 SG_TOP = Decimal("1.030")                           # the top strip step of the hospital records
 TERM_ORDER = ("DEV", "DEV_TRAIN", "DEV_TEST", "KN_PRIMARY", "KN_ALL")
 
@@ -573,8 +581,8 @@ def baseline(nb):
 def dipstick(nb):
     """The dipstick rows of the tables, sample by sample (DIPSTICK_KEYS): the groups of s08's level plans of the
     sample in the columns that have keys, and the median [quartile 1, quartile 3] rows of urine pH and specific gravity
-    (MEDIAN_DATASETS); for sample ANY (Tables S1 and S5) also the eligible adults above a specific gravity of 1.030.
-    Sample A1C (Table 1) has the inputs that level_plans keeps for it, in the columns of Table 1."""
+    (MEDIAN_DATASETS); for sample ANY (Tables 1 and S1) also the eligible adults above a specific gravity of 1.030.
+    Sample A1C (Table S5) has the inputs that level_plans keeps for it, in the columns of Table S5."""
     name = "baseline_characteristics.csv"
     rows = {}           # (sample, dataset, variable, level key or None) -> (record, selector)
     for rec, sel in _rows(name, ("sample", "dataset", "variable", "level")):
@@ -767,7 +775,7 @@ def thresholds(nb):
                 base, path = f"thresholds.{o}.{model}.{tname}", [o, model, tname]
                 nb.json_cell(f"{base}.threshold", "r4", "probability", path, obj, "threshold")
                 nb.json_cell(f"{base}.threshold_pct", "pct2", "%", path, obj, "threshold")
-                # the development test set alert rates to one decimal, as Tables 3, S13 and S15 show them
+                # the development test set alert rates to one decimal, as Tables 3 and S13 show them
                 for field, fmt, unit in (("dev_test_alert_rate", "pct1", "%"), ("dev_test_se", "pct1", "%"),
                                          ("target_rate", "pct1", "%"), ("achieved_rate", "pct1", "%"),
                                          ("difference", "pp3", "percentage points")):
@@ -889,8 +897,47 @@ def shap(nb):
         nb.cell(f"{base}.mean_abs", "r3", "log-odds", name, rec, sel, "mean_abs_shap")
 
 
+RECAL_COUNTS = ("n", "events", "n_fit", "events_fit", "n_eval", "events_eval")
+# display formats of the summaries of recalibration.csv, by measure (the decimals of the tables)
+RECAL_FORMATS = {"oe": "r2", "citl": "r2", "slope": "r2", "fit_intercept": "r2", "fit_slope": "r2", "brier": "r3",
+                 "scaled_brier": "r3", "nb": "r4"}
+
+
+def recalibration(nb):
+    name = "recalibration.csv"
+    recs = _rows(name, ("outcome", "dataset", "model", "state", "measure", "threshold_prob"))
+    first = {}
+    for rec, sel in recs:
+        group = (rec["outcome"], rec["dataset"], rec["model"])
+        if group not in first:
+            first[group] = (rec, sel)
+        elif any(rec[c] != first[group][0][c] for c in RECAL_COUNTS + ("n_splits",)):
+            raise ValueError(f"{name}: the counts or the number of splits differ within {group}")
+    for (o, d, m), (rec, sel) in first.items():
+        base = f"recal.{o}.{d}.{m}"
+        for col in RECAL_COUNTS:
+            nb.cell(f"{base}.{col}", "count", "persons", name, rec, sel, col)
+        nb.cell(f"{base}.n_splits", "int", "splits", name, rec, sel, "n_splits")
+    for rec, sel in recs:
+        base, measure = f"recal.{rec['outcome']}.{rec['dataset']}.{rec['model']}", rec["measure"]
+        if measure not in RECAL_FORMATS:
+            raise ValueError(f"{name}: unknown measure {measure!r}")
+        part = measure
+        if measure == "nb":
+            x = D.num(rec["threshold_prob"])
+            tag = next((t for t, p in DCA_POINTS if x is not None and abs(x - p) < 1e-9), None)
+            if tag is None:
+                raise ValueError(f"{name}: a net benefit row at the threshold probability {rec['threshold_prob']!r}, "
+                                 f"which is not one of {[p for _, p in DCA_POINTS]}")
+            part = f"nb.{tag}"
+            if f"{base}.{tag}.threshold_prob" not in nb.keys:
+                nb.cell(f"{base}.{tag}.threshold_prob", "pct_grid", "%", name, rec, sel, "threshold_prob")
+        for col in ("mean", "p025", "p975"):
+            nb.cell(f"{base}.{rec['state']}.{part}.{col}", RECAL_FORMATS[measure], "", name, rec, sel, col)
+
+
 SECTIONS = (flow, checks, baseline, dipstick, train, performance, calibration, model_comparison, operating_points,
-            comparators, thresholds, decision_curve, subgroups, sensitivity, shap)
+            comparators, thresholds, decision_curve, subgroups, sensitivity, shap, recalibration)
 
 
 def collect():

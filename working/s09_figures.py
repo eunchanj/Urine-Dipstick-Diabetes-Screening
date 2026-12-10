@@ -1,21 +1,26 @@
-"""Figures 1-3 and the supplementary figures of Data S1, from the aggregate tables only.
+"""Figures 1-4 and the supplementary figures of Supplemental Digital Content 1, from the aggregate tables only.
 
 Run (it reads only the aggregate tables of AGG_DIR and writes under OUT_ROOT, see display.py):
     PYTHONDONTWRITEBYTECODE=1 python s09_figures.py
 
-Figures (id, target and number). figstyle.save_all writes <id>.pdf, .png, .eps and .tif (for Figure 2 those of each of
-its two parts, <id>_a and <id>_b); display.write_fragment writes the legend fragment <id>.md and the row of
-figures_index.csv. The main figures show the primary outcome (display.PRIMARY_OUTCOME, HbA1c) only, in the main style
-of figstyle; Figures S5 and S6 are the twins of Figures 1 and 2 for the secondary
-outcome (glucose), drawn by the same builders in the style of Data S1; the other figures of Data S1 show both outcomes
-in display.OUTCOMES order (HbA1c first):
-  flow                      main 1  HbA1c: flow of participants: cohort_flow.csv, with the two raw first-visit rows
-                                    of cohort_checks.csv above dev_persons
-  roc_calibration           main 2  HbA1c, KN_PRIMARY, two files with one legend: (a) ROC curves with the rule points
+Figures (id, target and number). figstyle.save_all writes <id>.pdf, .png, .eps and .tif (for a main figure those of
+each of its two parts, <id>_a and <id>_b); display.write_fragment writes the legend fragment <id>.md and the row of
+figures_index.csv. The main figures show the two outcomes of the main text (display.MAIN_OUTCOMES: HbA1c, then glucose)
+with equal weight, each outcome as a part of a figure or as a figure of its own, in the main style
+of figstyle; the supplementary figures show both outcomes in display.OUTCOMES order
+(HbA1c first). A part of a main figure is one panel in a file of its own and carries no title, panel letter or figure
+number inside the image: an axis label names its outcome (in a flow part, the boxes name its blood test). A
+supplementary figure is one image, and each of its panels carries its letter in bold and a title (figstyle.panel_title):
+  flow                      main 1  flow of participants, two files with one legend: A, HbA1c; B, glucose:
+                                    cohort_flow.csv, with the two raw first-visit rows of cohort_checks.csv above
+                                    dev_persons
+  roc_calibration           main 2  HbA1c, KN_PRIMARY, two files with one legend: A, ROC curves with the rule points
                                     (roc_points.csv, roc_points_lr.csv, comparators_alert.csv, performance.csv,
-                                    model_comparison.csv); (b) calibration by decile with the histogram of predicted
+                                    model_comparison.csv); B, calibration by decile with the histogram of predicted
                                     risk (calibration_bins.csv, prediction_histogram.csv, calibration.csv)
-  subgroups                 main 3  HbA1c, KN_PRIMARY: AUROC by age group, sex and survey period (subgroups.csv)
+  roc_calibration_glucose   main 3  as Figure 2, for fasting glucose in KN_PRIMARY
+  subgroups                 main 4  KN_PRIMARY: AUROC by age group, sex and survey period (subgroups.csv), two files
+                                    with one legend: A, HbA1c; B, fasting glucose
   roc_calibration_dev_test  si 1    as Figure 2 for both outcomes in one file, development test set (and the O:E by the
                                     day of the index urinalysis, sensitivity.csv)
   decision_curves           si 2    net benefit in KN_PRIMARY and DEV_TEST, two rows of panels each: the ensemble and
@@ -23,29 +28,28 @@ in display.OUTCOMES order (HbA1c first):
                                     rules (decision_curve.csv)
   shap_summary              si 3    mean absolute SHAP value of each input (shap_summary.csv)
   shap_levels               si 4    mean SHAP value at each input level (shap_by_level.csv)
-  flow_glucose              si 5    as Figure 1, glucose
-  roc_calibration_glucose   si 6    as Figure 2 in one file, glucose
 
 Every figure gives its sample size, in the figure or in its legend. The
-legends of Figures 2, S1, S2 and S6 print the people and point to the table with the events: beside a ROC panel, the
+legends of Figures 2, 3, S1 and S2 print the people and point to the table with the events: beside a ROC panel, the
 events would give counts of 1-9 from the curve within one panel, as (1 - sensitivity) x events.
 Figure S2 has no ROC panel and takes the same form, so that the figures stay alike.
 
 Nothing is computed beyond formatting, unit conversion and the rounding of drawn values: every number shown is a cell
 of an aggregate table. Checks that stop the run: the trapezoid area of every plotted ROC curve lies within ROC_TOL of
-its AUROC; a flow figure (Figures 1 and S5) shows no count of 0-9, no count that follows by subtraction from the others
-within it (the people of each development set without the figure's blood test, and the events and non-events of the
-KNHANES adults with diagnosed or treated diabetes, or status unknown, included; subtraction across the two figures is
-accepted), and every count equals its cell; every text of a flow figure lies inside its box and no box, connector or
-text touches another; a count of the subgroup figure is shown only when no count of the same column and subgroup
-variable is hidden; every histogram panel passes display.panel_heights (no band of 1-9 people follows from the panel
-total, the ensemble n of performance.csv) and its bars are drawn at counts rounded to 2 significant figures; the
+its AUROC; a flow panel (Figure 1A and B) shows no count of 0-9, no count that follows by subtraction from the
+others within it (the people of each development set without the panel's blood test, and the events and non-events of
+the KNHANES adults with diagnosed or treated diabetes, or status unknown, included), nor do the two panels together
+(the people of each development set with both blood tests), and every count equals its cell; every text of a flow
+panel lies inside its box and no box, connector or text touches another; a count of a subgroup panel is shown only when
+no count of the same column and subgroup variable is hidden; every histogram panel passes display.panel_heights (no
+band of 1-9 people follows from the panel total, the ensemble n of performance.csv) and its bars are drawn at counts
+rounded to 2 significant figures; the
 calibration points and their limits are drawn rounded to 0.001 (at the decile sizes of this study, the Wilson limits
 then no longer give each decile's n and events exactly); a fixed alert of decision_curve.csv is withheld at every
 threshold probability or at none; figstyle.save_all (no transparency, black text, no overlapping or
 clipped text, the display rules and the optional word checks of every visible string, and for a main figure its canvas,
-Arial, text of at least 12 pt and lines of at least 1.5 pt). Blank and '<10' cells are unknown: they are left out or
-marked, never drawn as zero.
+Arial, text of at least 12 pt and lines of at least 1.5 pt, and no title, panel letter or figure number inside the
+image). Blank and '<10' cells are unknown: they are left out or marked, never drawn as zero.
 """
 import aggregate_guard  # noqa: F401  (first statement: refuses individual-level files, records the files opened)
 
@@ -80,28 +84,25 @@ GLU_THRESHOLD = f"glucose {GE}{D.glucose_text(126)}"
 A1C_THRESHOLD = f"HbA1c {GE}{D.hba1c_text(6.5)}"
 THRESHOLD = {"GLU": GLU_THRESHOLD, "A1C": A1C_THRESHOLD}
 # the glucose of each source, a sentence of its own after a legend's outcome thresholds (every legend that shows the
-# glucose outcome; the main figures show HbA1c only). A figure of one source says only that source's glucose
+# glucose outcome). A figure of one source says only that source's glucose
 GLU_SOURCES = ("Glucose was same-day serum glucose in the hospital records, where fasting status was not recorded, and "
                "fasting glucose after a fast of at least 8 h in KNHANES.")
 GLU_SOURCE = {"DEV": "Glucose is same-day serum glucose; fasting status was not recorded.",
-              "KN": "Glucose was fasting glucose after a fast of at least 8 h."}
+              "KN": "In KNHANES, glucose was fasting glucose after a fast of at least 8 h."}
 SUBGROUP_VARS = ("age_band", "sex", "period")
 # figure numbers (index 'order'), by purpose; s10_supplement.FIGURES lists the
-# supplementary ids in this order. Figures S5 and S6 are the glucose twins of Figures 1 and 2
-MAIN_ORDER = {"flow": 1, "roc_calibration": 2, "subgroups": 3}
-SI_ORDER = {"roc_calibration_dev_test": 1, "decision_curves": 2, "shap_summary": 3, "shap_levels": 4, "flow_glucose": 5,
-            "roc_calibration_glucose": 6}
+# supplementary ids in this order. Each main figure is saved as two parts (display.FIGURE_PARTS)
+MAIN_ORDER = {"flow": 1, "roc_calibration": 2, "roc_calibration_glucose": 3, "subgroups": 4}
+SI_ORDER = {"roc_calibration_dev_test": 1, "decision_curves": 2, "shap_summary": 3, "shap_levels": 4}
+# the ROC and calibration figure of each outcome of the main text, in KN_PRIMARY: A, ROC; B, calibration
+ROC_FIGURE = {"A1C": "roc_calibration", "GLU": "roc_calibration_glucose"}
 # tables of s08 cited by the legends, as (target, number) of s08_tables.MAIN_ORDER / SI_ORDER (s08 is not imported):
 # the models, and the number of people with the outcome,
-# of each outcome (Figures 2, 3, S1, S2 and S6), the alert rates of the rules and of the ensemble at their thresholds
-# (Figures 2 and S6), the subgroup O:E of both outcomes (Figure 3) and the O:E by the day of the index urinalysis
+# of both outcomes (Figures 2, 3, 4, S1 and S2), the alert rates of the rules and of the ensemble at their thresholds
+# (Figures 2 and 3), the subgroup O:E of both outcomes (Figure 4) and the O:E by the day of the index urinalysis
 # (Figure S1)
 S08_TABLES = {"performance": ("main", 2), "comparators": ("main", 3), "subgroups": ("si", 10),
-              "sensitivity_analyses": ("si", 11), "performance_glucose": ("si", 14), "comparators_glucose": ("si", 15)}
-# the table of the alert rates of the primary KNHANES population for each outcome (Table 3: HbA1c; Table S15: glucose)
-COMPARATOR_TABLE = {"A1C": "comparators", "GLU": "comparators_glucose"}
-# the table of the models and of the people and events of each outcome (Table 2: HbA1c; Table S14: glucose)
-PERFORMANCE_TABLE = {"A1C": "performance", "GLU": "performance_glucose"}
+              "sensitivity_analyses": ("si", 11)}
 
 
 def order_of(fig_id, target):
@@ -114,18 +115,16 @@ def figure_ref(fig_id, target):
 
 
 def table_ref(table_id, cited_from):
-    """'Table 3'; a supplementary table as 'Table S15' from a figure of Data S1 and 'Data S1, Table S10' from a main
-    figure."""
+    """'Table 3'; a supplementary table as 'Table S11' from a figure of the supplement and as 'Table S10, Supplemental
+    Digital Content 1' from a main figure (display.supplement_cite)."""
     target, number = S08_TABLES[table_id]
     text = D.label("table", target, number)
-    return f"Data S1, {text}" if target == "si" and cited_from == "main" else text
+    return D.supplement_cite(text, cited_from) if target == "si" else text
 
 
-def performance_ref(outcomes, cited_from):
-    """The table of the models and of the people and events of `outcomes` (PERFORMANCE_TABLE): 'Table 2', 'Table S14',
-    or 'Tables 2 and S14' from a figure of Data S1 that shows both outcomes."""
-    refs = [table_ref(PERFORMANCE_TABLE[o], cited_from) for o in outcomes]
-    return refs[0] if len(refs) == 1 else "Tables " + join_and([r.split(" ", 1)[1] for r in refs])
+def performance_ref(cited_from):
+    """The table of the models and of the people and events of both outcomes: 'Table 2'."""
+    return table_ref("performance", cited_from)
 
 
 def people_text(sizes):
@@ -138,10 +137,10 @@ def people_text(sizes):
 
 def events_pointer(outcomes, cited_from):
     """Where a legend that prints the people only (see the top of this file) sends the reader for the events: 'the
-    number with the outcome is in Table 2', 'the numbers with the outcome are in Tables 2 and S14'."""
+    number with the outcome is in Table 2', 'the numbers with the outcome are in Table 2'."""
     many = len(outcomes) > 1
     return (f"the number{'s' if many else ''} with the outcome {'are' if many else 'is'} in "
-            f"{performance_ref(outcomes, cited_from)}")
+            f"{performance_ref(cited_from)}")
 
 
 class Store:
@@ -223,10 +222,11 @@ def ink(colour, contrast=3.0):
 
 
 def join_or(words):
+    """'a', 'a or b', 'a, b, or c' (as display.join_and)."""
     words = [w for w in words if w]
-    if len(words) <= 1:
-        return "".join(words)
-    return ", ".join(words[:-1]) + " or " + words[-1]
+    if len(words) <= 2:
+        return " or ".join(words)
+    return ", ".join(words[:-1]) + ", or " + words[-1]
 
 
 def lower_first(s):
@@ -236,13 +236,13 @@ def lower_first(s):
     return s if any(ch.isupper() for ch in first[1:]) else s[:1].lower() + s[1:]
 
 
-def single_title(outcome, rest, named):
-    """Title of a figure of one outcome: `named` (the title of the main figure, which names the primary
-    outcome with display.OUTCOME_LABELS) for the primary outcome; 'Secondary outcome, <label>: <rest>' for the glucose
-    twin, where `rest` is the main title without the outcome."""
-    if outcome == D.PRIMARY_OUTCOME:
-        return named
-    return f"Secondary outcome, {lower_first(D.OUTCOME_LABELS[outcome])}: {lower_first(rest)}"
+def parts_of(fig_id, outcomes):
+    """[(part, outcome)] of a figure saved as one file for each outcome (display.FIGURE_PARTS): the outcomes in the
+    order given, the first as part 'a'. ValueError when the figure has no part for each outcome."""
+    parts = D.FIGURE_PARTS.get(fig_id, ())
+    if len(parts) != len(outcomes) or not parts:
+        raise ValueError(f"figure {fig_id!r} has the parts {list(parts)}, not one for each of {list(outcomes)}")
+    return list(zip(parts, outcomes))
 
 
 def drawing_axes(fig, width_mm, height_mm):
@@ -275,7 +275,7 @@ def publish(fig, fig_id, target, order, title, legend, notes, sources):
     return f"{D.label('figure', target, order)} ({fig_id})"
 
 
-# ============================================================================================ Figures 1 and S5: flow
+# ============================================================================================ Figure 1: flow
 class FlowError(ValueError):
     """A flow figure cannot be drawn from cohort_flow.csv without showing a small count, or the table does not add
     up."""
@@ -290,7 +290,7 @@ class FlowSizes:
         k = fs / 7.0
         self.width, self.max_height = width, max_height     # canvas
         self.fs, self.head_fs = fs, head_fs                 # box text, stream headers
-        self.lw, self.heavy_lw = lw, heavy_lw               # lines; the outline of the primary population
+        self.lw, self.heavy_lw = lw, heavy_lw               # lines; the outline of the KN_PRIMARY box
         self.line_mm = fs * 1.32 / 72 * 25.4                # line pitch inside a box
         self.base_mm = 0.36 * fs / 72 * 25.4                # baseline below the centre of a line
         self.pad_x, self.pad_y = 1.3 * k, 1.1 * k           # room inside a box
@@ -309,7 +309,8 @@ class FlowSizes:
         self.col_gap, self.kn_excl = col_gap, kn_excl       # main to exclusion column; KNHANES exclusion column
 
 
-# Figure S5 keeps the size of Data S1; Figure 1 has the 'flow' canvas of figstyle, since 12 pt cannot fit in 180 mm
+# 'si' is the size of a flow figure in the supplementary style (none is drawn); the two parts of Figure 1 have the
+# 'flow' canvas of figstyle, since 12 pt cannot fit in 180 mm
 FLOW_SIZES = {"si": FlowSizes(F.DOUBLE_MM, F.MAX_HEIGHT_MM, 7.0, 7.5, 0.6, 1.1, 88.0, 91.0, 4.0, 38.0, 5.0),
               "main": FlowSizes(*F.MAIN_CANVAS["flow"], F.MAIN_TEXT_PT, F.MAIN_TEXT_PT, F.MAIN_LINE_PT, 3.0, 130.0,
                                 135.5, 6.0, 56.0, 14.0)}
@@ -366,13 +367,16 @@ MERGED_TEXT = {
 }
 MONTHS = ("January|February|March|April|May|June|July|August|September|October|November|December")
 KEEP_TOGETHER = (re.compile(rf"\b(\d{{1,2}}) ({MONTHS}) (\d{{4}})\b"), re.compile(rf"\b({MONTHS}) (\d{{4}})\b"),
+                 re.compile(rf"\b({MONTHS}) (\d{{1,2}},) (\d{{4}})\b"),   # the comma in a group: wrap() keeps groups
                  re.compile(r"(\d) (h|years|days|mmol/L|mmol/mol)\b"))
+# a date of cohort_flow.csv ('14 August 2025') as the figure writes it, month first ('August 14, 2025')
+DAY_FIRST_DATE = re.compile(rf"\b(\d{{1,2}}) ({MONTHS}) (\d{{4}})\b")
 NBSP = "\x1f"     # stands for a space that a line must not break at, while wrapping only
 # reasons shown as one count (Figure 1: the age exclusion is one box)
 SINGLE_LINE = {"dev_adult"}
 SPLIT_NOTE = "Random split by person, stratified by outcome category"
 DEV_HEADER = "Development: hospital records"
-KN_HEADER = "External validation: KNHANES, used only for evaluation"
+KN_HEADER = "External validation: KNHANES"
 BOX_STYLES = {
     "step": dict(face="#FFFFFF", edge=F.BLACK),
     "excl": dict(face="#FFFFFF", edge=F.GREY),
@@ -504,11 +508,13 @@ def _shown(n, where):
 
 def own_terms(label):
     """A cohort_flow.csv label in this figure's words: 'Urine test ...' -> 'Urinalysis ...', 'Urine-test date ...' ->
-    'Date of the urinalysis ...', 'Persons' -> 'People' (the dates and counts stay those of the table). FlowError for
-    a label that would still say 'urine test' or 'dipstick field missing': it needs a text in this file."""
+    'Date of the urinalysis ...', 'Persons' -> 'People' (the dates and counts stay those of the table; a date is
+    written month first, '14 August 2025' -> 'August 14, 2025'). FlowError for a label that would still say 'urine
+    test' or 'dipstick field missing': it needs a text in this file."""
     text = re.sub(r"^Urine-test date\b", "Date of the urinalysis", str(label))
     text = re.sub(r"^Urine test\b", "Urinalysis", text)
     text = re.sub(r"\bPersons\b", "People", re.sub(r"\bpersons\b", "people", text))
+    text = DAY_FIRST_DATE.sub(r"\2 \1, \3", text)
     if re.search(r"(?i)urine[- ]test|dipstick field missing", text):
         raise FlowError(f"cohort_flow.csv label {label!r} has no wording for the flow figures")
     return text
@@ -580,11 +586,11 @@ def exclusion_box(step, reasons):
 
 
 def flow_model(flow, checks, outcome):
-    """Boxes of the flow figure of one outcome (Figure 1, HbA1c; Figure S5, glucose) from cohort_flow.csv and
+    """Boxes of the flow panel of one outcome (Figure 1A, HbA1c; Figure 1B, glucose) from cohort_flow.csv and
     cohort_checks.csv (no drawing). The development stream runs to the development cohort and its random split (made
     on the whole cohort), then shows the people of each set with the outcome's blood test; the KNHANES stream runs to
     the eligible adults, then shows the outcome's branch. Raises FlowError when the table does not add up or when a box
-    would show a count of 0-9 or a count that follows from the others of the figure.
+    would show a count of 0-9 or a count that follows from the others of the panel.
 
     Returns a dict: dev (main boxes), dev_excl (exclusion box or None after each main box but the last), dev_split
     (training, test), dev_sets (the outcome's box under the training set, under the test set), kn, kn_excl, kn_sub
@@ -645,8 +651,8 @@ def flow_model(flow, checks, outcome):
     _chain_boxes(DEV_CHAIN, rows, reasons, n, dev, dev_excl, step_box)
 
     # training and test sets of the development cohort (the split of the whole cohort), then the people of each set
-    # with the outcome's blood test. The figure of the other outcome shows its own people of each set: a count that
-    # follows only by subtraction across the two figures (such as the people with both tests) is accepted
+    # with the outcome's blood test. The panel of the other outcome shows its own people of each set: the people of a
+    # set with both tests follow only from the two panels together (flow_pair_check)
     for o in ("UNION", outcome):
         for d in ("DEV_TRAIN", "DEV_TEST"):
             if rows[f"{o}_{d}"]["kind"] != "final":
@@ -665,7 +671,7 @@ def flow_model(flow, checks, outcome):
         _shown(n[f"UNION_{d}"] - n[key], f"{key}: persons of the set without this outcome's test")
         sets.append(step_box(key, STEP_TEXT[f"{outcome}_DEV"], style=style, events=True))
 
-    # KNHANES: the common chain, then the outcome's sample and its primary population
+    # KNHANES: the common chain, then the outcome's sample and its KN_PRIMARY adults
     kn, kn_excl = [], []
     _chain_boxes(KN_CHAIN, rows, reasons, n, kn, kn_excl, step_box)
     o = outcome
@@ -814,7 +820,7 @@ def draw_flow(model, sizes):
     kn_main, kn_ex = (kx0, kx0 + wk), (kx1 - wke, kx1)
 
     dev, dev_excl = model["dev"], model["dev_excl"]
-    # KNHANES: the common chain goes on to the outcome's sample and its primary population, with their exclusions
+    # KNHANES: the common chain goes on to the outcome's sample and its KN_PRIMARY adults, with their exclusions
     e_sample, box_all, e_primary, box_pri = model["kn_sub"]
     kn, kn_excl = model["kn"] + [box_all, box_pri], model["kn_excl"] + [e_sample, e_primary]
     for b in dev:
@@ -903,7 +909,7 @@ def draw_flow(model, sizes):
         arrow(parent.xc, parent.y0, parent.xc, parent.y0 - sizes.set_gap)
         b.draw(ax, parent.y0 - sizes.set_gap)
 
-    # KNHANES stream, down to the outcome's primary population
+    # KNHANES stream, down to the outcome's KN_PRIMARY adults
     chain(kn, kn_excl, kn_gaps, top)
 
     boxes = _all_boxes(model)
@@ -918,48 +924,89 @@ FLOW_TEST = {"A1C": "a same-day HbA1c result", "GLU": "a same-day serum glucose 
 KN_RESULT = {"A1C": "an HbA1c result", "GLU": "a fasting glucose result"}
 
 
-def kn_all_with_result(outcome):
-    """The shaded KNHANES box of the flow: the eligible adults (the box 'Eligible adults') who have the measurement."""
-    return D.DATASET_LONG["KN_ALL"].replace("adults,", f"adults with {KN_RESULT[outcome]},", 1)
+def kn_all_with_result(result):
+    """The shaded KNHANES box of the flow: the eligible adults (the box 'Eligible adults') who have the measurement
+    (`result`: 'an HbA1c result', or the results of the panels, each with its panel: 'an HbA1c result in A')."""
+    return D.DATASET_LONG["KN_ALL"].replace("adults,", f"adults with {result},", 1)
 
 
+# the boxes that do not depend on the outcome: the development stream down to the random split, and the KNHANES stream
+# down to the eligible adults
+FLOW_SHARED = ("dev", "dev_excl", "dev_split", "kn", "kn_excl")
 
-def figure_flow(store, outcome, fig_id, target):
-    """The flow figure of one outcome: Figure 1 (HbA1c) or Figure S5 (glucose)."""
+
+def flow_pair_check(flow, outcomes):
+    """The two flow panels of one figure, read together. Each development set holds the people with either blood test,
+    so the people of a set with both tests follow from three counts that the panels show (the set, and its people with
+    each test). FlowError when the counts do not add up or when that number is 0-9; returns the sets checked."""
+    first, second = outcomes
+    rows = {r["key"]: r for r in flow.to_dict("records")}
+    sets = ("DEV_TRAIN", "DEV_TEST")
+    for d in sets:
+        union, a, b = (_int_count(rows[f"{o}_{d}"], "n", "persons") for o in ("UNION", first, second))
+        if not max(a, b) <= union <= a + b:
+            raise FlowError(f"{d}: the people with each blood test do not add up to the set")
+        _shown(a + b - union, f"{d}: persons of the set with both blood tests (from the two panels together)")
+    return sets
+
+
+def figure_flow(store, outcomes, fig_id, target):
+    """The flow figure (Figure 1), one file for each outcome with one legend: A, HbA1c; B, glucose. Each part is
+    drawn by draw_flow from the boxes of its outcome (flow_model)."""
     flow, checks = store("cohort_flow.csv"), store("cohort_checks.csv")
-    model = flow_model(flow, checks, outcome)
-    rest = "Flow of participants through the development and external validation data"
-    title = single_title(outcome, rest, f"{rest} for the outcome {D.OUTCOME_LABELS[outcome]}")
+    panels = parts_of(fig_id, outcomes)
+    models = {o: flow_model(flow, checks, o) for o in outcomes}
+    flow_pair_check(flow, outcomes)
+    # the legend says that the panels are alike above the boxes of their outcome
+    shown = [[[b.cells if b is not None else None for b in models[o][k]] for k in FLOW_SHARED] for o in outcomes]
+    if any(s != shown[0] for s in shown[1:]):
+        raise FlowError("the flow panels differ above the boxes of their outcome")
+    lab = {o: D.panel_label(part) for part, o in panels}
+    title = ("Flow of participants through the development and external validation data for the outcomes "
+             + D.join_and([THRESHOLD[o] for o in outcomes]))
+    per_panel = " ".join(f"{lab[o]}, Flow for the outcome {THRESHOLD[o]}." for o in outcomes)
+    follows = D.join_and([f"{lab[o]} follows the people of each set with {FLOW_TEST[o]}" for o in outcomes])
     legend = (
-        "Left, development data from the hospital records: the development cohort was split at random by person "
+        f"{per_panel}{' ' + GLU_SOURCES if 'GLU' in outcomes else ''} In both panels: left, development data from "
+        "the hospital records, where the development cohort was split at random by person "
         "into a training set (80%) and a test set (20%), stratified by the categories of glucose and HbA1c. The "
-        f"split was made on the whole development cohort; below it, the figure follows the people of each set with "
-        f"{FLOW_TEST[outcome]}. Right, external validation data from KNHANES, used only to evaluate the models; "
-        f"{D.DATASET_LONG['KN_PRIMARY']} formed the primary external population. Events are people with the "
-        f"outcome, {THRESHOLD[outcome]}.{' ' + GLU_SOURCES if outcome == 'GLU' else ''} Exclusions were applied in "
-        "the order shown, so each person is counted once.")
+        f"split was made on the whole development cohort; below it, {follows}. Right, external validation data from "
+        "KNHANES. In each box, n is the number of people and events is the number "
+        "of people with the outcome of the panel; the number beside an exclusion is the number of people excluded. "
+        "Exclusions were applied in "
+        "the order shown, so each person is counted once in a panel. The boxes are the same in both panels down to "
+        "the random split and, in KNHANES, down to the eligible adults; below them, the people of the two panels "
+        "overlap.")
+    # the tables and figures whose KNHANES results are for the adults of the box with a heavier outline
+    for_these = D.join_labels([table_ref(t, target) for t in ("performance", "comparators")]
+                              + [figure_ref(f, "main") for f in (*ROC_FIGURE.values(), "subgroups")])
     notes = ["People aged under 19 years and over 110 years are counted together.",
              f"Shaded boxes are the analysis populations: the people of the training and test sets with "
-             f"{FLOW_TEST[outcome]}; {kn_all_with_result(outcome)}; and {D.DATASET_LONG['KN_PRIMARY']} (the primary "
-             "external population, in the box with a heavier outline).",
+             f"{join_or([f'{FLOW_TEST[o]} in {lab[o]}' for o in outcomes])}; "
+             f"{kn_all_with_result(join_or([f'{KN_RESULT[o]} in {lab[o]}' for o in outcomes]))}; and "
+             f"{D.DATASET_LONG['KN_PRIMARY']}, in the box with a heavier outline (the KNHANES results of {for_these} "
+             "are for these adults).",
              D.abbreviation_note("HbA1c", "KNHANES")]
     with F.style_for(target, canvas="flow"):
-        fig = draw_flow(model, FLOW_SIZES[target])
-        n_cells = flow_cells_check(model, store)
-        label = publish(fig, fig_id, target, order_of(fig_id, target), title, legend, notes,
+        figs, n_cells = {}, 0
+        for part, outcome in panels:
+            figs[part] = draw_flow(models[outcome], FLOW_SIZES[target])
+            n_cells += flow_cells_check(models[outcome], store)
+        label = publish(figs, fig_id, target, order_of(fig_id, target), title, legend, notes,
                         ["cohort_flow.csv", "cohort_checks.csv"])
-    return label, model["notes"] + [f"{figure_ref(fig_id, target)}: {n_cells} counts checked against their cells"]
+    run_notes = [n for o in outcomes for n in models[o]["notes"]]
+    return label, run_notes + [f"{figure_ref(fig_id, target)}: {n_cells} counts checked against their cells"]
 
 
 # ================================================================================================ ROC and calibration
 POINT_ORDER = ("RULE_AGE35", "ENS@MATCH_AGE35", "RULE_UGLU_TRACE", "ENS@MATCH_UGLU_TRACE")
 HATCH = "//////"
-# a band of 1-9 people: hatched in Data S1; in a main figure a plain fill of its own, far from the shown bands also in
-# grey scale, since no bar has an outline there and hatching of 1.5 pt would fill such a narrow bar
+# a band of 1-9 people: hatched in a supplementary figure; in a main figure a plain fill of its own, far from the
+# shown bands also in grey scale, since no bar has an outline there and hatching of 1.5 pt would fill such a narrow bar
 MASKED_BAR = {"si": dict(facecolor="#FFFFFF", edgecolor=F.GREY, linewidth=0.3, hatch=HATCH),
               "main": dict(facecolor="#404040", edgecolor="none", linewidth=0)}
 MASKED_NOTE = {"si": "Hatched bars mark bands with 1-9 people, whose count is not shown.",
-               "main": "Dark grey bars mark bands with 1-9 people, whose count is not shown."}
+               "main": "Dark gray bars mark bands with 1-9 people, whose count is not shown."}
 
 
 def point_style(strategy):
@@ -994,9 +1041,11 @@ def auroc_row(store, outcome, dataset, model):
     return D.one(store("model_comparison.csv"), row_type="model", outcome=outcome, dataset=dataset, model=model)
 
 
-def draw_roc(ax, store, outcome, dataset, panel, missing):
+def draw_roc(ax, store, outcome, dataset, panel, missing, target="si"):
     """The ROC panel of one outcome, with the rule points; `panel` is its label (display.panel_label). A point without
-    a value is added to `missing` as (panel, strategy)."""
+    a value is added to `missing` as (panel, strategy). target 'si': a panel of a composite figure, with its letter
+    and the outcome as its title; 'main': a part of a main figure, which has neither, so the label of its sensitivity
+    axis names the outcome."""
     ax.plot([0, 1], [0, 1], color=F.GREY, linewidth=F.line_pt(0.6), linestyle=(0, (3, 2)), zorder=1)
     handles, labels = [], []
     for model in LR_DRAWN + ("ENS",):
@@ -1031,9 +1080,13 @@ def draw_roc(ax, store, outcome, dataset, panel, missing):
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _p: D.fmt(v, 1)))
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _p: D.fmt(v, 1)))
     ax.set_xlabel("False-positive rate (1 - specificity)")
-    ax.set_ylabel("Sensitivity")
     ax.set_aspect("equal", adjustable="box")
-    ax.set_title(f"{panel}  {OUTCOME_TEXT[(outcome, source_of(dataset))]}", loc="left")
+    name = OUTCOME_TEXT[(outcome, source_of(dataset))]
+    if target == "main":
+        ax.set_ylabel(f"Sensitivity for {lower_first(name)}")
+    else:
+        ax.set_ylabel("Sensitivity")
+        F.panel_title(ax, panel, name)
 
 
 def calibration_top(store, dataset, outcomes):
@@ -1059,11 +1112,14 @@ def on_grid(artists, decimals=CAL_STEP):
     return bool(np.all(np.abs(ys - np.round(ys, decimals)) < 1e-9))
 
 
-def draw_calibration(ax, store, outcome, dataset, panel, top, missing):
+def draw_calibration(ax, store, outcome, dataset, panel, top, missing, target="si"):
     """Observed proportion against mean predicted risk by decile, with Wilson 95% limits. The proportions and limits
     are drawn rounded to CAL_STEP decimals (drawn exactly, they would give the n and events of each decile, and
     with the events of Table 2 those of a decile left out; rounded, they no longer give them exactly at the decile
-    sizes of this study); the cells decide which deciles are drawn. `panel` is its label (display.panel_label)."""
+    sizes of this study); the cells decide which deciles are drawn. `panel` is its label (display.panel_label).
+    target 'si': a panel of a composite figure, with its letter and the outcome as its title; 'main': a part of a main
+    figure, which has neither, so the label of its observed-proportion axis names the outcome (on two lines: one line
+    is longer than the axis)."""
     rows = D.select(store("calibration_bins.csv"), outcome=outcome, dataset=dataset, model="ENS")
     x, y = column(rows, "mean_pred"), column(rows, "observed")
     lo, hi = column(rows, "observed_lo"), column(rows, "observed_hi")
@@ -1091,8 +1147,12 @@ def draw_calibration(ax, store, outcome, dataset, panel, top, missing):
     ax.yaxis.set_major_formatter(pct_formatter())
     ax.xaxis.set_major_locator(FixedLocator([0, 0.2, 0.4, 0.6, 0.8, 1.0]))
     ax.tick_params(labelbottom=False)
-    ax.set_ylabel("Observed proportion (%)")
-    ax.set_title(f"{panel}  {OUTCOME_TEXT[(outcome, source_of(dataset))]}", loc="left")
+    name = OUTCOME_TEXT[(outcome, source_of(dataset))]
+    if target == "main":
+        ax.set_ylabel(f"Observed proportion (%) with\n{lower_first(name)}")
+    else:
+        ax.set_ylabel("Observed proportion (%)")
+        F.panel_title(ax, panel, name)
     return eb
 
 
@@ -1107,13 +1167,14 @@ def calibration_stats(ax, store, outcome, dataset):
 
 
 def place_clear_text(ax, text, candidates):
-    """Put a text in the first candidate place (axes fraction x, y, ha, va) where it covers no plotted mark. The axes
-    needs its title first: the messages of figstyle.text_collisions name an axes by it."""
+    """Put a text in the first candidate place (axes fraction x, y, ha, va) where it covers no plotted mark of its
+    axes. The axes needs its heading first, if it has one: the messages of figstyle.text_collisions name an axes by
+    figstyle.axes_name, its number in the figure and its heading."""
     fig = ax.figure
     for x, y, ha, va in candidates:
         t = ax.text(x, y, text, transform=ax.transAxes, ha=ha, va=va, fontsize=F.text_pt(7.0), linespacing=1.3,
                     zorder=6)
-        hit = [p for p in F.text_collisions(fig) if f"{ax.get_title(loc='left')[:24]!r}" in p
+        hit = [p for p in F.text_collisions(fig) if p.startswith(F.axes_name(fig, ax) + " | ")
                and repr(t.get_text()[:30]) in p and "covers" in p]
         if not hit:
             return t
@@ -1161,7 +1222,7 @@ def draw_histogram(axh, lo, hi, heights, dataset, peak, target="si"):
     top = max(peak, 10) * 1.8
     decades = int(math.floor(math.log10(top)))
     axh.set_ylim(1, top)
-    step = 1 if decades <= 3 else 2
+    step = 1 if decades <= 3 or target == "main" else 2
     axh.yaxis.set_major_locator(FixedLocator([10 ** k for k in range(0, decades + 1, step)]))
     axh.yaxis.set_minor_locator(NullLocator())
     axh.yaxis.set_major_formatter(axis_count_formatter())
@@ -1173,19 +1234,22 @@ def draw_histogram(axh, lo, hi, heights, dataset, peak, target="si"):
     return masked
 
 
-ROC_SINGLE_H = 118          # height (mm) of a Data S1 figure of one outcome: ROC panel beside the calibration panel
-# Figure 2 as two files of the main style, at most 180 mm wide: the height (mm) of each part, and the share of the
-# calibration panel and of the histogram in the height of (b)
+ROC_SINGLE_H = 118    # height (mm) of a supplementary figure of one outcome: ROC panel beside the calibration panel
+# Figures 2 and 3, each as two files of the main style, at most 180 mm wide: the height (mm) of each part, and the
+# share of the calibration panel and of the histogram in the height of part b
 ROC_PARTS_W = F.MAIN_CANVAS["panel"][0]
 ROC_PART_H = {"a": 196, "b": 176}
 CAL_RATIOS = [0.70, 0.30]
 
 
-def roc_calibration_layout(target, outcomes):
-    """(the figure, or {part: figure} for Figure 2; the (ROC, calibration, histogram) axes of each outcome)."""
+def roc_calibration_layout(target, outcomes, fig_id):
+    """(the figure, or {part: figure} for a main figure, which shows one outcome as the two parts of `fig_id`; the
+    (ROC, calibration, histogram) axes of each outcome)."""
     k = len(outcomes)
     if target == "main":
-        fig_a, fig_b = (F.new_figure(ROC_PARTS_W, ROC_PART_H[p]) for p in D.FIGURE_PARTS["roc_calibration"])
+        if k != 1:
+            raise ValueError(f"main figure {fig_id!r}: one outcome as two parts, not {k} outcomes")
+        fig_a, fig_b = (F.new_figure(ROC_PARTS_W, ROC_PART_H[p]) for p in D.FIGURE_PARTS[fig_id])
         gs = fig_b.add_gridspec(2, 1, height_ratios=CAL_RATIOS)
         ax_c = fig_b.add_subplot(gs[0])
         return {"a": fig_a, "b": fig_b}, [(fig_a.add_subplot(), ax_c, fig_b.add_subplot(gs[1], sharex=ax_c))]
@@ -1228,9 +1292,10 @@ def calibration_key(eb):
 
 def figure_roc_calibration(store, dataset, outcomes, fig_id, target, order):
     """Discrimination and calibration of the ensemble in one population, for the outcomes given (in display.OUTCOMES
-    order). One outcome: the ROC panel (a) and the calibration panel with its histogram (b), as two files each with its
-    own key in the main style (Figure 2), or side by side in one file 174 mm wide (Figure S6). Two outcomes (Figure S1,
-    174 mm wide): the ROC panels (a), (b) above the calibration panels (c), (d), one column per outcome."""
+    order). One outcome: panel A (ROC) and panel B (calibration with its histogram), as two files each with its
+    own key in the main style (Figure 2, HbA1c; Figure 3, glucose), or side by side in one file 174 mm wide in the
+    supplementary style (no figure takes this form). Two outcomes (Figure S1, 174 mm wide): the ROC panels A and B
+    above the calibration panels C and D, one column per outcome."""
     k = len(outcomes)
     missing_points, missing_bins, masked_any = [], [], False
     top = calibration_top(store, dataset, outcomes)
@@ -1239,13 +1304,14 @@ def figure_roc_calibration(store, dataset, outcomes, fig_id, target, order):
     peak = max([h for o in outcomes for h in hist[o][2] if h] + [10])
     width = D.single([w for o in outcomes for w in hist[o][3]], "band width of prediction_histogram.csv")
     with F.style_for(target):
-        figs, axes = roc_calibration_layout(target, outcomes)
+        figs, axes = roc_calibration_layout(target, outcomes, fig_id)
         eb = None
         for j, (outcome, (ax_r, ax_c, ax_h)) in enumerate(zip(outcomes, axes)):
-            draw_roc(ax_r, store, outcome, dataset, D.panel_label(j), missing_points)
+            draw_roc(ax_r, store, outcome, dataset, D.panel_label(j), missing_points, target)
             if k == 1:
                 ax_r.set_anchor("N")
-            eb = draw_calibration(ax_c, store, outcome, dataset, D.panel_label(k + j), top, missing_bins) or eb
+            eb = draw_calibration(ax_c, store, outcome, dataset, D.panel_label(k + j), top, missing_bins,
+                                  target) or eb
             lo, hi, heights, _widths = hist[outcome]
             masked_any = draw_histogram(ax_h, lo, hi, heights, dataset, peak, target) or masked_any
         roc_handles, roc_labels = roc_key(missing_points, k)
@@ -1265,7 +1331,7 @@ def figure_roc_calibration(store, dataset, outcomes, fig_id, target, order):
         for outcome, (_ax_r, ax_c, _ax_h) in zip(outcomes, axes):
             calibration_stats(ax_c, store, outcome, dataset)
         title, legend, notes = roc_calibration_text(store, dataset, outcomes, missing_points, missing_bins, width,
-                                                    masked_any)
+                                                    masked_any, target)
         sources = ["roc_points.csv", "roc_points_lr.csv", "performance.csv", "model_comparison.csv",
                    "comparators_alert.csv", "calibration_bins.csv", "calibration.csv", "prediction_histogram.csv"]
         sources += ["sensitivity.csv"] if dataset == "DEV_TEST" else []
@@ -1284,17 +1350,17 @@ def checkup_day_text(store, cited_from):
     first, second = D.OUTCOMES
     return (" The O:E ratios shown are for the whole set; by the day of the index urinalysis, O:E was "
             f"{D.fmt(day[first, 'Checkup day'], 2)} ({OUT_WORD[first]}) and {D.fmt(day[second, 'Checkup day'], 2)} "
-            f"({OUT_WORD[second]}) on a health check-up day and {D.fmt(day[first, 'Other day'], 2)} and "
+            f"({OUT_WORD[second]}) on a health checkup day and {D.fmt(day[first, 'Other day'], 2)} and "
             f"{D.fmt(day[second, 'Other day'], 2)} on another day ({ref}).")
 
 
-def roc_calibration_text(store, dataset, outcomes, missing_points, missing_bins, width, masked_any):
+def roc_calibration_text(store, dataset, outcomes, missing_points, missing_bins, width, masked_any, target):
     """Title, legend and notes of a ROC and calibration figure of the outcomes given (panels as in
-    figure_roc_calibration: the ROC panels first, then the calibration panels)."""
+    figure_roc_calibration: the ROC panels first, then the calibration panels). target: where the figure stands, for
+    its cross-references and the note on the bands of 1-9 people."""
     src = source_of(dataset)
     k = len(outcomes)
     roc_panels, cal_panels = [D.panel_label(j) for j in range(k)], [D.panel_label(k + j) for j in range(k)]
-    target = "main" if dataset == "KN_PRIMARY" and tuple(outcomes) == (D.PRIMARY_OUTCOME,) else "si"
     # one number of resamples for every CI of the figure: the calibration rows and the AUROC rows of the curves
     boot = [D.one(store(t), outcome=o, dataset=dataset, model="ENS")["n_boot"]
             for t in ("calibration.csv", "performance.csv") for o in outcomes]
@@ -1302,26 +1368,23 @@ def roc_calibration_text(store, dataset, outcomes, missing_points, missing_bins,
              for o in outcomes for m in LR_DRAWN]
     n_boot = D.fmt_count(D.single([D.count(v) for v in boot], f"n_boot of the rows drawn in {dataset}"))
     where = D.DATASET_LONG.get(dataset, "the development test set")
-    rest = f"Discrimination and calibration of the ensemble in {where}"
-    if k == 1:
-        title = single_title(outcomes[0], rest, f"Discrimination and calibration of the ensemble for "
-                                                f"{D.OUTCOME_LABELS[outcomes[0]]} in {where}")
-    else:
-        title = rest
     names = [lower_first(OUTCOME_TEXT[(o, src)]) for o in outcomes]
-    for_outcomes = names[0] if k == 1 else " and ".join(f"{n} {x}" for n, x in zip(names, roc_panels))
+    # one outcome: the title names it as the data set of the figure defines it (as the axis labels of its panels do);
+    # two outcomes: each has its own ensemble and logistic regression models
+    title = (f"Discrimination and calibration of the ensemble for {names[0]} in {where}" if k == 1 else
+             f"Discrimination and calibration of the ensembles in {where}")
+    for_outcomes = names[0] if k == 1 else D.join_and(f"{n} in {x}" for n, x in zip(names, roc_panels))
     if dataset == "DEV_TEST":
         thresholds = ("set in this set to flag the proportion of people nearest to that flagged by each rule (ties "
                       "to the larger threshold)")
     else:
         # KNHANES: the thresholds come from the development test set, and the proportions flagged here can differ
-        comparators = D.single([COMPARATOR_TABLE[o] for o in outcomes], f"comparator table of {dataset}")
         thresholds = ("set in the development test set to flag the proportion of people nearest to that flagged by "
                       "each rule there (ties to the larger threshold) and applied unchanged to KNHANES, where the "
                       "ensemble and the rule can flag different proportions "
-                      f"({table_ref(comparators, target)})")
-    # KNHANES: the risks drawn are the ensemble's own; no recalibration or other updating was done there (worded as
-    # the note of Tables 2 and S12)
+                      f"({table_ref('comparators', target)})")
+    # KNHANES: the risks drawn are the ensemble's own, as they stand, with no recalibration or other update (worded
+    # as the note of Tables 2 and S12)
     as_they_stand = (" In KNHANES, the ensemble's predicted risks are used as they stand, without recalibration."
                      if src == "KN" else "")
     # the people only, with the total that display.panel_heights checks each histogram panel against (see the top of
@@ -1330,13 +1393,13 @@ def roc_calibration_text(store, dataset, outcomes, missing_points, missing_bins,
     # one outcome: the title has named the outcome and the population, so the legend does not repeat them
     opening = (f"Sample: {people_text(sizes)}; {events_pointer(outcomes, target)}." if k == 1 else
                f"Results in {where} ({people_text(sizes)}; {events_pointer(outcomes, target)}).")
-    for_text = "" if k == 1 else f" for {for_outcomes}"
+    for_text = "" if k == 1 else f" of each outcome, for {for_outcomes}"
     legend = (
-        f"{opening} {', '.join(roc_panels)} "
+        f"{opening} {D.panel_list(roc_panels)}, "
         f"Receiver operating characteristic curves of the ensemble and two logistic regression models{for_text}, "
         f"with the AUROC (95% CI) of each model; the dashed diagonal shows no discrimination (AUROC "
         "0.5). Filled symbols show the two rules, age " + GE + "35 years and urine glucose " + GE + "trace; open "
-        f"symbols show the ensemble at the thresholds {thresholds}. {', '.join(cal_panels)} Calibration: observed "
+        f"symbols show the ensemble at the thresholds {thresholds}. {D.panel_list(cal_panels)}, Calibration: observed "
         "proportion with the outcome against mean predicted risk by decile of predicted risk (deciles with tied "
         f"limits merged), with Wilson 95% CIs; the dashed line shows perfect calibration.{as_they_stand} O:E and the "
         f"calibration slope are given with percentile bootstrap 95% CIs ({n_boot} resamples). Below "
@@ -1347,12 +1410,12 @@ def roc_calibration_text(store, dataset, outcomes, missing_points, missing_bins,
         legend += f" {GLU_SOURCE[src]}"
     if dataset == "DEV_TEST":
         legend += checkup_day_text(store, target)
-    legend += f" Models as in {performance_ref(outcomes, target)}."
+    legend += f" Models as in {performance_ref(target)}."
     notes = []
     if masked_any:
         notes.append(MASKED_NOTE[target])
     if missing_points:
-        what = "; ".join(f"{lower_first(D.STRATEGY_LABELS[s])} {panel}" for panel, s in missing_points)
+        what = "; ".join(f"{lower_first(D.STRATEGY_LABELS[s])} in {panel}" for panel, s in missing_points)
         notes.append("Not shown because a cell of its two-by-two table of alerts and outcomes held 1-9 people: "
                      f"{what}.")
     if missing_bins:
@@ -1363,7 +1426,7 @@ def roc_calibration_text(store, dataset, outcomes, missing_points, missing_bins,
     return title, legend, notes
 
 
-# ================================================================================================ Figure 3: subgroups
+# ================================================================================================ Figure 4: subgroups
 def forest_rows(store, outcome, dataset="KN_PRIMARY"):
     rows = D.select(store("subgroups.csv"), outcome=outcome, dataset=dataset, model="ENS").to_dict("records")
     alls = [r for r in rows if r["subgroup_var"] == "all"]
@@ -1425,107 +1488,129 @@ def forest_axis(blocks):
     return x_lo, ticks
 
 
-def figure_subgroups(store):
-    """Figure 3, one forest panel 180 mm wide in the main style: the AUROC of the ensemble by subgroup in KN_PRIMARY
-    for the primary outcome, with the n and events of each group."""
-    outcome, fig_id, target = D.PRIMARY_OUTCOME, "subgroups", "main"
+def forest_panel(store, outcome, where):
+    """One forest panel 180 mm wide, in the sizes of the main style: the AUROC of the ensemble by subgroup in
+    KN_PRIMARY for one outcome, with the n and events of each group; the label of its AUROC axis names the outcome,
+    and nothing stands above the column heads. Call it inside the style block of its figure;
+    `where` names the panel in a message. Returns (the figure, its rows, whether a count is hidden, whether a group has
+    no estimate)."""
     W = F.MAIN_CANVAS["panel"][0]
     rows = forest_rows(store, outcome)
     nrow = len(rows)
-    ROW, TITLE_H, HEAD_H, AXIS_H = 6.2, 7.0, 6.6, 17.0
-    H = round(TITLE_H + HEAD_H + nrow * ROW + AXIS_H, 1)
+    ROW, TOP_H, HEAD_H, AXIS_H = 6.2, 1.0, 6.6, 17.0       # no line above the column heads
+    H = round(TOP_H + HEAD_H + nrow * ROW + AXIS_H, 1)
     x_lo, x_ticks = forest_axis({outcome: rows})
     texts = forest_counts(rows)
     problems = forest_hidden_problems(rows, texts)
     if problems:
-        raise AssertionError(f"{figure_ref(fig_id, target)} counts: " + "; ".join(problems))
+        raise AssertionError(f"{where} counts: " + "; ".join(problems))
     hidden = any(t == "" for t in texts.values())
     not_estimated = False
     label_x, label_w = 0.6, 30.0
-    y_top = H - TITLE_H - HEAD_H
+    y_top = H - TOP_H - HEAD_H
     y_bottom = y_top - nrow * ROW
     bx = label_x + label_w
     n_right, ev_right = bx + 15.0, bx + 31.0
     f0, f1 = bx + 36.0, W - 42.0
     au_x = f1 + 2.0
-    with F.main_style("panel"):
-        fig = F.new_figure(W, H, layout=None)
-        ax_t = drawing_axes(fig, W, H)
-        kw = dict(fontsize=F.MAIN_TEXT_PT, va="center")
-        for i, r in enumerate(rows):
-            y = y_top - (i + 0.5) * ROW
-            if r["header"]:
-                ax_t.text(label_x, y, D.SUBGROUP_VAR_LABELS[r["subgroup_var"]], ha="left", fontweight="bold", **kw)
-            elif r["subgroup_var"] == "all":           # 'All', as in Table S10 (not 'all adults', which names KN_ALL)
-                ax_t.text(label_x, y, D.subgroup_label("all", r["subgroup"]), ha="left", fontweight="bold", **kw)
-            else:
-                ax_t.text(label_x + 3.5, y, D.subgroup_label(r["subgroup_var"], r["subgroup"]), ha="left", **kw)
-        ax_t.text(label_x, H - 1.0, OUTCOME_TEXT[(outcome, "KN")], ha="left", va="top", fontsize=F.MAIN_TEXT_PT)
-        yh = y_top + HEAD_H / 2
-        ax_t.text(n_right, yh, "n", ha="right", **kw)
-        ax_t.text(ev_right, yh, "Events", ha="right", **kw)
-        ax_t.text(au_x, yh, "AUROC (95% CI)", ha="left", **kw)
-        axf = fig.add_axes([f0 / W, y_bottom / H, (f1 - f0) / W, (y_top - y_bottom) / H])
-        axf.set_xlim(x_lo, 1.0)
-        axf.set_ylim(y_bottom, y_top)
-        for side in ("left", "right", "top"):
-            axf.spines[side].set_visible(False)
-        axf.yaxis.set_major_locator(NullLocator())
-        axf.xaxis.set_major_locator(FixedLocator(x_ticks))
-        axf.xaxis.set_major_formatter(FuncFormatter(lambda v, _p: D.fmt(v, 1)))
-        axf.set_xlabel("AUROC")
-        colour = ink(F.DATASET_COLOURS["KN_PRIMARY"])
-        total = rows[0]
-        if math.isfinite(fval(total["auroc"])):
-            axf.plot([fval(total["auroc"])] * 2, [y_bottom, y_top], color=F.GREY, linewidth=F.MAIN_LINE_PT,
-                     linestyle=(0, (1, 1.5)), zorder=1)
-        for i, r in enumerate(rows):
-            if r["header"]:
-                continue
-            y = y_top - (i + 0.5) * ROW
-            key = (r["subgroup_var"], r["subgroup"])
-            ax_t.text(n_right, y, texts[key + ("n",)], ha="right", **kw)
-            ax_t.text(ev_right, y, texts[key + ("events",)], ha="right", **kw)
-            est, lo, hi = fval(r["auroc"]), fval(r["auroc_lo"]), fval(r["auroc_hi"])
-            if math.isfinite(est):
-                ax_t.text(au_x, y, D.fmt_ci(r["auroc"], r["auroc_lo"], r["auroc_hi"], 3), ha="left", **kw)
-                if math.isfinite(lo) and math.isfinite(hi):
-                    axf.plot([max(lo, x_lo), min(hi, 1.0)], [y, y], color=colour, linewidth=2.0, zorder=2,
-                             solid_capstyle="butt")
-                if x_lo <= est <= 1.0:
-                    # no marker edge, so that a marker leaves a narrow CI to be seen
-                    axf.plot([est], [y], linestyle="none", zorder=3, color=colour, markeredgewidth=0,
-                             marker="D" if r["subgroup_var"] == "all" else "s",
-                             markersize=5.0 if r["subgroup_var"] == "all" else 4.5)
-            else:
-                ax_t.text(au_x, y, "Not estimated", ha="left", **kw)
-                not_estimated = True
+    fig = F.new_figure(W, H, layout=None)
+    ax_t = drawing_axes(fig, W, H)
+    kw = dict(fontsize=F.MAIN_TEXT_PT, va="center")
+    for i, r in enumerate(rows):
+        y = y_top - (i + 0.5) * ROW
+        if r["header"]:
+            ax_t.text(label_x, y, D.SUBGROUP_VAR_LABELS[r["subgroup_var"]], ha="left", fontweight="bold", **kw)
+        elif r["subgroup_var"] == "all":           # 'All', as in Table S10 (not 'all adults', which names KN_ALL)
+            ax_t.text(label_x, y, D.subgroup_label("all", r["subgroup"]), ha="left", fontweight="bold", **kw)
+        else:
+            ax_t.text(label_x + 3.5, y, D.subgroup_label(r["subgroup_var"], r["subgroup"]), ha="left", **kw)
+    yh = y_top + HEAD_H / 2
+    ax_t.text(n_right, yh, "n", ha="right", **kw)
+    ax_t.text(ev_right, yh, "Events", ha="right", **kw)
+    ax_t.text(au_x, yh, "AUROC (95% CI)", ha="left", **kw)
+    axf = fig.add_axes([f0 / W, y_bottom / H, (f1 - f0) / W, (y_top - y_bottom) / H])
+    axf.set_xlim(x_lo, 1.0)
+    axf.set_ylim(y_bottom, y_top)
+    for side in ("left", "right", "top"):
+        axf.spines[side].set_visible(False)
+    axf.yaxis.set_major_locator(NullLocator())
+    axf.xaxis.set_major_locator(FixedLocator(x_ticks))
+    axf.xaxis.set_major_formatter(FuncFormatter(lambda v, _p: D.fmt(v, 1)))
+    axf.set_xlabel(f"AUROC for {lower_first(OUTCOME_TEXT[(outcome, 'KN')])}")
+    colour = ink(F.DATASET_COLOURS["KN_PRIMARY"])
+    total = rows[0]
+    if math.isfinite(fval(total["auroc"])):
+        axf.plot([fval(total["auroc"])] * 2, [y_bottom, y_top], color=F.GREY, linewidth=F.MAIN_LINE_PT,
+                 linestyle=(0, (1, 1.5)), zorder=1)
+    for i, r in enumerate(rows):
+        if r["header"]:
+            continue
+        y = y_top - (i + 0.5) * ROW
+        key = (r["subgroup_var"], r["subgroup"])
+        ax_t.text(n_right, y, texts[key + ("n",)], ha="right", **kw)
+        ax_t.text(ev_right, y, texts[key + ("events",)], ha="right", **kw)
+        est, lo, hi = fval(r["auroc"]), fval(r["auroc_lo"]), fval(r["auroc_hi"])
+        if math.isfinite(est):
+            ax_t.text(au_x, y, D.fmt_ci(r["auroc"], r["auroc_lo"], r["auroc_hi"], 3), ha="left", **kw)
+            if math.isfinite(lo) and math.isfinite(hi):
+                axf.plot([max(lo, x_lo), min(hi, 1.0)], [y, y], color=colour, linewidth=2.0, zorder=2,
+                         solid_capstyle="butt")
+            if x_lo <= est <= 1.0:
+                # no marker edge, so that a marker leaves a narrow CI to be seen
+                axf.plot([est], [y], linestyle="none", zorder=3, color=colour, markeredgewidth=0,
+                         marker="D" if r["subgroup_var"] == "all" else "s",
+                         markersize=5.0 if r["subgroup_var"] == "all" else 4.5)
+        else:
+            ax_t.text(au_x, y, "Not estimated", ha="left", **kw)
+            not_estimated = True
+    return fig, rows, hidden, not_estimated
+
+
+def figure_subgroups(store, outcomes, fig_id, target):
+    """Figure 4, one forest panel for each outcome (forest_panel) as a file of its own, with one legend: A, HbA1c;
+    B, fasting glucose, in KN_PRIMARY."""
+    panels = parts_of(fig_id, outcomes)
+    lab = {o: D.panel_label(part) for part, o in panels}
+    with F.style_for(target, "panel"):
+        figs, rows, hidden, not_estimated = {}, [], False, False
+        for part, outcome in panels:
+            figs[part], panel_rows, some_hidden, none = forest_panel(store, outcome,
+                                                                     f"{figure_ref(fig_id, target)}{lab[outcome]}")
+            rows += panel_rows
+            hidden, not_estimated = hidden or some_hidden, not_estimated or none
         # one number of resamples for every group drawn (header rows have none; counts-only groups a blank cell)
         n_boot = D.fmt_count(D.single([D.count(r["n_boot"]) for r in rows if not r["header"]],
                                       "n_boot of subgroups.csv"))
         population = D.DATASET_LONG["KN_PRIMARY"]
-        title = (f"Discrimination of the ensemble for {D.OUTCOME_LABELS[outcome]} by age group, sex and survey period "
-                 f"in {population}")
+        # each outcome as KNHANES defines it (as the axis label of its panel names it)
+        names = [OUTCOME_TEXT[(o, "KN")] for o in outcomes]
+        title = (f"Discrimination of the ensembles for {D.join_and([lower_first(n) for n in names])} by age group, "
+                 f"sex, and survey period in {population}")
+        per_panel = " ".join(f"{lab[o]}, {n}." for o, n in zip(outcomes, names))
         overall = D.subgroup_label("all", "All")
         legend = (
-            f"Values are the AUROC (95% CI). The diamond and the dotted line show the whole sample (row '{overall}'); n "
-            "is the number of people in the group and events the number with the outcome. 95% CIs are from "
-            f"{n_boot} bootstrap resamples drawn within each group (percentile method). KNHANES records ages of 80 "
-            f"years or more as 80. The O:E ratio of each group is given in {table_ref('subgroups', target)}. Models as "
-            f"in {performance_ref((outcome,), target)}.")
+            f"{per_panel} Each outcome has its own ensemble."
+            f"{' ' + GLU_SOURCE['KN'] if 'GLU' in outcomes else ''} "
+            "Values are the AUROC (95% CI). In each panel, the squares show the AUROC of each group and the diamond "
+            f'that of the whole sample (row "{overall}"); the horizontal lines show the 95% CIs, and the dotted '
+            "vertical line marks the AUROC of the whole sample. In each row, n "
+            "is the number of people in the group and events the number with the outcome of the panel. 95% CIs are "
+            f"from {n_boot} bootstrap resamples drawn within each group (percentile method). KNHANES records ages of "
+            f"80 years or more as 80. The O:E ratio of each group is given in {table_ref('subgroups', target)}. Models "
+            f"as in {performance_ref(target)}.")
         notes = []
         if hidden:
             notes.append("Counts below 10 are not shown, and neither are the other counts of the same column and "
                          "subgroup variable, from which they could be worked out.")
         if not_estimated:
             notes.append("Not estimated: fewer than 10 people with or without the outcome in the group.")
-        notes.append(D.abbreviation_note("AUROC", "CI", "HbA1c", "KNHANES", "O:E"))
-        return publish(fig, fig_id, target, order_of(fig_id, target), title, legend, notes, ["subgroups.csv"])
+        notes.append(D.abbreviation_note("AUROC", "CI", *(("HbA1c",) if "A1C" in outcomes else ()), "KNHANES", "O:E"))
+        return publish(figs, fig_id, target, order_of(fig_id, target), title, legend, notes, ["subgroups.csv"])
 
 
-# ================================================================================================ Data S1: decision
+# ============================================================================================= supplement: decision
 DCA_DATASETS = ("KN_PRIMARY", "DEV_TEST")
-DCA_H = 156                  # height (mm) of the panels
+DCA_H = 156                  # height (mm) of the figure
 # Two rows of panels per population, so that no panel holds more than three bands at 174 mm: the models (the ensemble
 # and LR11 curves, alert at p >= pt, with their bands, and the three fixed ensemble alerts as lines), then the
 # ensemble with the two rules (bands); testing everyone and no one in both. Columns: the outcomes in display.OUTCOMES
@@ -1581,11 +1666,8 @@ DCA_NAMES = {
 # the alerts that flag the same people at every threshold probability
 FIXED_ALERTS = ("nb_rule_age35", "nb_rule_uglu_trace", "nb_ens_youden", "nb_ens_sens90", "nb_ens_sens95")
 DOT_ZORDER = max(s["zorder"] for s in DCA_LINES.values()) + 1      # lone values, above every line of a panel
-
-
-def join_and(words):
-    words = [w for w in words if w]
-    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+# the outcome in the title of a panel that shows KNHANES glucose alone, as that data set defines it
+DCA_OUTCOME = {("GLU", "KN"): "fasting glucose"}
 
 
 def decision_limits(rows):
@@ -1698,10 +1780,11 @@ def figure_decision_curves(store):
                     ax.set_xlabel("Threshold probability (%)")
                 ax.set_ylabel("Net benefit")
                 if k == 0:
-                    ax.set_title(f"{panel}  {D.DATASET_LABELS[ds]}: {OUT_WORD[o]}", loc="left")
+                    word = DCA_OUTCOME.get((o, source_of(ds)), OUT_WORD[o])
+                    F.panel_title(ax, panel, f"{D.DATASET_LABELS[ds]}: {word}")
                 else:
                     first = D.panel_label(n_out * (n_kind * i) + j)
-                    ax.set_title(f"{panel}  As {first}: the ensemble and the two rules", loc="left")
+                    F.panel_title(ax, panel, f"As in {first}: the ensemble and the two rules")
     handles, labels = [], []
     for col in DCA_LEGEND:
         if col not in drawn:
@@ -1716,65 +1799,66 @@ def figure_decision_curves(store):
                columnspacing=1.6, handler_map={tuple: HandlerTuple(ndivide=1)})
     n_boot = D.fmt_count(D.single([D.count(v) for v in dc["n_boot"]], "n_boot of decision_curve.csv"))
     per = n_kind * n_out
-    span = {ds: f"{D.panel_label(per * i)}-{D.panel_label(per * i + per - 1)}" for i, ds in enumerate(DCA_DATASETS)}
-    kind = [join_and([D.panel_label(n_out * r + j) for r in range(nrows) if r % n_kind == k for j in range(n_out)])
+    span = {ds: D.panel_list(range(per * i, per * i + per)) for i, ds in enumerate(DCA_DATASETS)}
+    kind = [D.panel_list([n_out * r + j for r in range(nrows) if r % n_kind == k for j in range(n_out)])
             for k in range(n_kind)]
-    cal = "Figures " + join_and([D.panel_ref(t, order_of(f, t), p).split(" ", 1)[1] for f, t, p in (
-        ("roc_calibration", "main", "b"), ("roc_calibration_dev_test", "si", "c"),
-        ("roc_calibration_dev_test", "si", "d"), ("roc_calibration_glucose", "si", "b"))])
+    cal = D.join_labels([D.panel_ref(t, order_of(f, t), p) for f, t, p in (
+        *((ROC_FIGURE[o], "main", "b") for o in D.MAIN_OUTCOMES), ("roc_calibration_dev_test", "si", "c"),
+        ("roc_calibration_dev_test", "si", "d"))])
     sides = ("left", "right")       # the columns, one per outcome in display.OUTCOMES order
-    columns = join_and([f"{THRESHOLD[o]} in the {side} column" for o, side in zip(D.OUTCOMES, sides)])
-    title = ("Decision curves of the ensemble, the 11-input logistic regression, three fixed ensemble alerts and the "
-             "two rules")
+    columns = D.join_and([f"{THRESHOLD[o]} in the {side} column" for o, side in zip(D.OUTCOMES, sides)])
+    title = ("Decision curves of the ensembles, the 11-input logistic regression models, three fixed ensemble alerts, "
+             "and the two rules")
     # the people of each population and outcome, in the form of the ROC figures (see the top of this file)
     sizes = {ds: {o: D.single([D.count(v) for v in blocks[(ds, o)]["n"]], f"n of decision_curve.csv, {o} {ds}")
                   for o in D.OUTCOMES} for ds in DCA_DATASETS}
     legend = (
         f"Net benefit against threshold probability in {D.DATASET_LONG['KN_PRIMARY']} "
-        f"({people_text(sizes['KN_PRIMARY'])}), {span['KN_PRIMARY']}, and the development test set "
-        f"({people_text(sizes['DEV_TEST'])}), {span['DEV_TEST']}, for {columns}; {events_pointer(D.OUTCOMES, 'si')}. "
-        f"{GLU_SOURCES} Each population "
-        "has two rows of panels: the ensemble, the 11-input logistic regression and three fixed ensemble alerts, "
-        f"{kind[0]}, then the ensemble and the two rules for the same population and outcome, {kind[1]}. On a "
+        f"({people_text(sizes['KN_PRIMARY'])}), panels {span['KN_PRIMARY']}, and the development test set "
+        f"({people_text(sizes['DEV_TEST'])}), panels {span['DEV_TEST']}, for {columns}; "
+        f"{events_pointer(D.OUTCOMES, 'si')}. "
+        f"{GLU_SOURCES} Each outcome has its own ensemble and logistic regression model. Each population "
+        "has two rows of panels: the ensemble, the 11-input logistic regression, and three fixed ensemble alerts in "
+        f"{kind[0]}, then the ensemble and the two rules for the same population and outcome in {kind[1]}. On a "
         "model's curve, a person is flagged for testing when the model's predicted probability, used as it stands "
         "(without recalibration in KNHANES), is at or above the threshold probability pt; net benefit = true "
         f"positives/n - false positives/n {TIMES} pt/(1 - pt), where n is the number of people in the population of "
         "the panel. The fixed ensemble alerts flag, at every threshold "
         "probability, the people whose predicted probability from the ensemble is at or above the threshold set in "
-        "the development test set for the Youden index, for 90% sensitivity or for 95% sensitivity; in the "
+        "the development test set for the Youden index, for 90% sensitivity, or for 95% sensitivity; in the "
         "development test set they are therefore results in the set the thresholds were derived from. Where a "
         "fixed-alert line lies above the ensemble curve, the gap reflects the calibration of the ensemble's "
         "predicted probabilities for the people whose predicted probability lies between the threshold probability "
-        f"and the fixed threshold (the calibration panels of {cal}), not better discrimination. The rules, too, "
+        f"and the fixed threshold (the calibration panels, {cal}), not better discrimination. The rules, too, "
         "flag the same people at every threshold probability; testing everyone and testing no one are the "
         f"reference strategies. Bands are percentile bootstrap 95% CIs ({n_boot} resamples) for one strategy at one "
         "threshold probability: they are pointwise, neither simultaneous bands nor limits of a difference between "
         "strategies, so overlapping bands do not show that two strategies have similar net benefit, and net "
         "benefit was not compared formally. Where a curve breaks off or a strategy is missing from a panel, its "
         "values were withheld because a count of 1-9 people entered them; withheld values are not zero. Lines that "
-        f"leave a panel at its lower edge continue downwards. Models as in {performance_ref(D.OUTCOMES, 'si')}.")
+        f"leave a panel at its lower edge continue downward. Models as in {performance_ref('si')}.")
     notes = []
     if cut_models:
-        notes.append(f"In {join_and(cut_models)}, the lower edge also cuts the curve or band of a model.")
+        notes.append(f"In {D.panel_list(cut_models)}, the lower edge also cuts the curve or band of a model.")
     if gaps:
-        notes.append(f"Curves with withheld values: {join_and(sorted(gaps))}.")
+        notes.append(f"Curves with withheld values: {D.panel_list(sorted(gaps))}.")
     if dots:
-        notes.append(f"A dot marks a value with withheld values on both sides: {join_and(sorted(dots))}.")
+        notes.append(f"A dot marks a value with withheld values on both sides: {D.panel_list(sorted(dots))}.")
     if absent:
         notes.append("Withheld at every threshold probability: " + "; ".join(
-            f"{DCA_NAMES[col]}, {join_and(panels)}" for col, panels in absent.items()) + ".")
+            f"{DCA_NAMES[col]} in {D.panel_list(panels)}" for col, panels in absent.items()) + ".")
     notes.append(D.abbreviation_note("CI", "HbA1c", "KNHANES"))
     return publish(fig, "decision_curves", "si", order_of("decision_curves", "si"), title, legend, notes,
                    ["decision_curve.csv"])
 
 
-# ================================================================================================ Data S1: SHAP
+# ============================================================================================= supplement: SHAP
 LEARNERS = (("mean_abs_shap_lgb", "LightGBM", "o"), ("mean_abs_shap_xgb", "XGBoost", "^"),
             ("mean_abs_shap_cat", "CatBoost", "s"))
 SHAP_PANELS = (("ua_glucose", "ua_protein", "ua_ketone", "ua_bilirubin", "ua_blood", "ua_urobilinogen"),
                ("ua_nitrite", "ua_pH", "ua_sg", "age", "male"))
-# nitrite, pH and specific gravity are dipstick fields too: panel (a) holds the graded ones
-SHAP_PANEL_TITLES = ("Graded dipstick fields", "Other dipstick fields, age and sex")
+# nitrite, pH and specific gravity are dipstick fields too: panel A holds the graded ones
+SHAP_PANEL_TITLES = ("Graded dipstick fields", "Other dipstick fields, age, and sex")
 # each outcome's symbol; within a level, the outcomes are drawn top down in display.OUTCOMES order (SHAP_OFFSETS)
 SHAP_STYLE = {"GLU": dict(marker="o", color=F.OKABE_ITO["blue"], shape="circles"),
               "A1C": dict(marker="^", color=F.OKABE_ITO["vermillion"], shape="triangles")}
@@ -1805,7 +1889,7 @@ def figure_shap_summary(store):
         ax.set_xlabel("Mean absolute SHAP value (log-odds scale)")
         # the short outcome label: the right panel's title, after its long input labels, must fit in 174 mm (the
         # legend says 'same-day')
-        ax.set_title(f"{D.panel_label(j)}  {D.OUTCOME_LABELS[o]}", loc="left")
+        F.panel_title(ax, j, D.OUTCOME_LABELS[o])
     n_learn = D.fmt_count(D.single([D.count(v) for v in ss["n_learners"]], "n_learners of shap_summary.csv"))
     handles = [Patch(facecolor=F.tint(F.MODEL_COLOURS["ENS"], 0.5), edgecolor=F.MODEL_COLOURS["ENS"],
                      linewidth=0.4)]
@@ -1821,17 +1905,17 @@ def figure_shap_summary(store):
         sampled.append(f"{OUT_WORD[o]} {D.fmt_count(n)}")
     n_rec = "; ".join(sampled)
     # the values explain the base learners' log odds before the isotonic step, not the ensemble's predicted risks
-    title = "Mean absolute SHAP value of each input for the base learners of the ensemble in the development test set"
-    per_panel = join_and([f"{lower_first(OUTCOME_TEXT[(o, 'DEV')])} {D.panel_label(j)}"
-                          for j, o in enumerate(D.OUTCOMES)])
+    title = "Mean absolute SHAP value of each input for the base learners of the ensembles in the development test set"
+    per_panel = D.join_and([f"{lower_first(OUTCOME_TEXT[(o, 'DEV')])} in {D.panel_label(j)}"
+                            for j, o in enumerate(D.OUTCOMES)])
     legend = (
         "Mean absolute SHAP value of each input on the log-odds scale of the base learners, for "
         f"{per_panel}, in "
         f"a random sample of people of the development test set (people sampled: {n_rec}). Bars show the mean "
-        f"over the {n_learn} base learners of the ensemble (each of the three learners fitted in each calibration "
-        "fold); symbols show the mean over the folds of each learner. SHAP values describe the base learners "
-        f"before the isotonic calibration step. Inputs are ordered by their mean absolute SHAP value. The input "
-        f"'{D.INPUT_LABELS['male']}' is sex, 1 for men and 0 for women.")
+        f"over the {n_learn} base learners of the outcome's ensemble (each of the three learners fitted in each "
+        "calibration fold); symbols show the mean over the folds of each learner. SHAP values describe the base "
+        "learners before the isotonic calibration step. Inputs are ordered by their mean absolute SHAP value. The "
+        f"input \"{D.INPUT_LABELS['male']}\" is sex, 1 for men and 0 for women.")
     notes = [D.abbreviation_note("HbA1c", "SHAP")]
     return publish(fig, "shap_summary", "si", order_of("shap_summary", "si"), title, legend, notes,
                    ["shap_summary.csv"])
@@ -1889,17 +1973,17 @@ def figure_shap_levels(store):
         ax.tick_params(axis="y", length=0)
         ax.set_ylim(-0.7, len(rows) - 0.3)
         ax.set_xlabel("Mean SHAP value (log-odds scale)")
-        ax.set_title(f"{D.panel_label(j)}  {SHAP_PANEL_TITLES[j]}", loc="left")
+        F.panel_title(ax, j, SHAP_PANEL_TITLES[j])
     handles = [Line2D([], [], color=SHAP_STYLE[o]["color"], marker=SHAP_STYLE[o]["marker"], markersize=3.2,
                       linewidth=0.6) for o in D.OUTCOMES]
     labels = [OUTCOME_TEXT[(o, "DEV")] for o in D.OUTCOMES]
     fig.legend(handles, labels, loc="outside lower center", ncol=2, frameon=False)
     title = "Mean SHAP value at each level of each input in the development test set"
-    symbols = join_and([f"{lower_first(OUTCOME_TEXT[(o, 'DEV')])} ({SHAP_STYLE[o]['shape']})" for o in D.OUTCOMES])
-    panels = join_and([f"{D.panel_label(j)} {lower_first(t)}" for j, t in enumerate(SHAP_PANEL_TITLES)])
+    symbols = D.join_and([f"{lower_first(OUTCOME_TEXT[(o, 'DEV')])} ({SHAP_STYLE[o]['shape']})" for o in D.OUTCOMES])
+    panels = " ".join(f"{D.panel_label(j)}, {t}." for j, t in enumerate(SHAP_PANEL_TITLES))
     legend = (
         "Mean SHAP value (log-odds scale of the base learners) of the people at each level of each input, for "
-        f"{symbols}, in the samples of {D.label('figure', 'si', order_of('shap_summary', 'si'))}: {panels}. Values "
+        f"{symbols}, in the samples of {D.label('figure', 'si', order_of('shap_summary', 'si'))}. {panels} Values "
         "above 0 "
         "mark levels at which the input's mean contribution to the base learners' log odds (before the isotonic "
         "calibration step) was positive, and values below 0 levels at which it was negative; SHAP values show "
@@ -1920,24 +2004,19 @@ def main():
         D.reset_index("figure", target, ids=ids)
     store = Store()
     made, notes = [], []
-    primary, secondary = (D.PRIMARY_OUTCOME,), (D.SECONDARY_OUTCOME,)
-    label, flow_notes = figure_flow(store, D.PRIMARY_OUTCOME, "flow", "main")
+    # the main figures: both outcomes of the main text, HbA1c first
+    label, flow_notes = figure_flow(store, D.MAIN_OUTCOMES, "flow", "main")
     made.append(label)
     notes += flow_notes
-    made.append(figure_roc_calibration(store, "KN_PRIMARY", primary, "roc_calibration", "main",
-                                       order_of("roc_calibration", "main")))
-    made.append(figure_subgroups(store))
+    for outcome in D.MAIN_OUTCOMES:
+        made.append(figure_roc_calibration(store, "KN_PRIMARY", (outcome,), ROC_FIGURE[outcome], "main",
+                                           order_of(ROC_FIGURE[outcome], "main")))
+    made.append(figure_subgroups(store, D.MAIN_OUTCOMES, "subgroups", "main"))
     made.append(figure_decision_curves(store))
     made.append(figure_shap_summary(store))
     made.append(figure_shap_levels(store))
     made.append(figure_roc_calibration(store, "DEV_TEST", D.OUTCOMES, "roc_calibration_dev_test", "si",
                                        order_of("roc_calibration_dev_test", "si")))
-    # the glucose twins of Figures 1 and 2
-    label, flow_notes = figure_flow(store, D.SECONDARY_OUTCOME, "flow_glucose", "si")
-    made.append(label)
-    notes += flow_notes
-    made.append(figure_roc_calibration(store, "KN_PRIMARY", secondary, "roc_calibration_glucose", "si",
-                                       order_of("roc_calibration_glucose", "si")))
     for n in dict.fromkeys(notes):
         print("note: " + n)
     worst = max(ROC_AREA, key=lambda c: c[1])

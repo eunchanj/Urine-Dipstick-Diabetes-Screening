@@ -1,6 +1,6 @@
-# Urine dipstick results, age and sex to rank adults by likelihood of glycated haemoglobin in the diabetes range: development and external validation of a machine learning model
+# Urine dipstick results, age, and sex to rank adults for glycated hemoglobin and glucose testing: Development and external validation study
 
-This repository holds the analysis code of the paper with the title above. It holds no data, no model files and no results.
+This repository holds the analysis code of the paper with the title above. It holds no data, no model files, and no results.
 
 ## Authors
 
@@ -12,24 +12,24 @@ This repository holds the analysis code of the paper with the title above. It ho
 
 ## What the code does
 
-The code develops and evaluates a model that uses urine dipstick results, age and sex to rank adults for a blood test.
+The code develops and evaluates models that use urine dipstick results, age, and sex to rank adults for a blood test. It has two outcomes, and each has its own ensemble, comparators, and thresholds.
 
-- **Primary outcome:** glycated haemoglobin (HbA1c) ≥48 mmol/mol (6.5%).
-- **Secondary outcome:** glucose ≥7.0 mmol/L (recorded as ≥126 mg/dL): same-day serum glucose in the hospital records, fasting status not recorded, and fasting glucose after at least 8 hours in the survey.
-- **Development:** hospital records, split by person into a training set and a test set. All thresholds are set in the test set.
-- **External validation:** the Korea National Health and Nutrition Examination Survey (KNHANES) 2016-2024. The survey is used only for evaluation. The primary population, `KN_PRIMARY`, is eligible adults without diagnosed or treated diabetes; `KN_ALL` is all eligible adults.
-- **Model:** LightGBM, XGBoost and CatBoost learners, tuned with Optuna, combined by soft voting and calibrated by isotonic regression.
-- **Comparators:** three logistic regressions and two simple rules, age ≥35 years and urine glucose ≥trace.
+- **HbA1c outcome:** glycated hemoglobin (HbA1c) ≥48 mmol/mol (6.5%), measured on the day of the index urinalysis in the hospital records and at the examination in the survey.
+- **Glucose outcome:** glucose ≥7.0 mmol/L (126 mg/dL): same-day serum glucose in the hospital records, with fasting status not recorded, and fasting glucose after a fast of at least 8 hours in the survey. The glucose outcome therefore differs between the two data sets.
+- **Development:** hospital records, split by person into a training set and a test set. Each outcome is analyzed in the people of a set who have its measurement. All thresholds are set in the test set.
+- **External validation:** the Korea National Health and Nutrition Examination Survey (KNHANES) 2016-2024. The survey is used only for evaluation, except in the recalibration analysis (`s18_recalibration.py`). `KN_PRIMARY` is eligible adults without diagnosed or treated diabetes; `KN_ALL` is all eligible adults.
+- **Models:** for each outcome, LightGBM, XGBoost, and CatBoost learners, tuned with Optuna, combined by soft voting, and calibrated by isotonic regression.
+- **Comparators:** three logistic regressions for each outcome, and two simple rules, age ≥35 years and urine glucose ≥trace.
 
 ## Inputs
 
-The model has 11 inputs: nine urine dipstick results (glucose, protein, ketones, bilirubin, blood, nitrite, urobilinogen, pH and specific gravity), age and sex.
+Each ensemble has the same 11 inputs: nine urine dipstick results (glucose, protein, ketones, bilirubin, blood, nitrite, urobilinogen, pH, and specific gravity), age, and sex.
 
-Leucocyte esterase is not an input, because the survey has no such field.
+Leukocyte esterase is not an input, because the survey has no such field.
 
 ## Scripts
 
-Scripts s00-s07 read individual-level data and are run by the data holder. Scripts s08-s11 build the tables, figures and numbers from the aggregate tables that s00-s07 write, and open no individual-level file.
+Scripts s00-s07 and s18 read individual-level data and are run by the data holder. Scripts s08-s11 build the tables, figures, and numbers from the aggregate tables that these scripts write, and open no individual-level file.
 
 An aggregate table is a CSV or JSON file at the top level of `working/` (`environment.txt` is plain text), with counts of 1-9 shown as `<10`. Person-level files stay in `working/cache/` and in the model folder.
 
@@ -43,18 +43,21 @@ An aggregate table is a CSV or JSON file at the top level of `working/` (`enviro
 | `s05_thresholds.py` | The two caches, the predictions of s03 and s04, `performance.csv`, `model_comparison.csv`, `cohort_flow.csv` | `thresholds.json`, `operating_points.csv`, `comparators_alert.csv`, `decision_curve.csv` |
 | `s06_subgroups_sensitivity.py` | The two caches, the predictions of s03 and s04, `performance.csv`, `calibration.csv`, `model_comparison.csv`, `cohort_flow.csv` | `subgroups.csv`, `sensitivity.csv` |
 | `s07_shap.py` | The ensembles, the two caches (only the development test set is used), the predictions of s03, `train_summary.csv`, `performance.csv`, `cohort_flow.csv` | Person-level `cache/shap_GLU.parquet`, `cache/shap_A1C.parquet`; `shap_summary.csv`, `shap_by_level.csv` |
+| `s18_recalibration.py` | The predictions of s03 for `KN_PRIMARY`, `performance.csv`, `calibration.csv`, `train_summary.csv`, `cohort_flow.csv` | `recalibration.csv` |
 | `s08_tables.py` | The aggregate tables | `manuscript/tables/`, `manuscript/tables.md`, `supplement/tables/` |
 | `s09_figures.py` | The aggregate tables | `figures/`, `supplement/figures/` |
 | `s10_supplement.py` | The outputs of s08 and s09 under `supplement/` | `supplement/Supporting_Information.md`, `supplement/supplement_index.csv` |
 | `s11_numbers.py` | The aggregate tables | `manuscript/numbers.csv` |
 
-In these names `<outcome>` is `GLU` or `A1C`, `<dataset>` is `DEV_TEST`, `KN_PRIMARY` or `KN_ALL`, `<learner>` is `lgb`, `xgb` or `cat`, and `<regression>` is `LR_AGESEX`, `LR_AGESEX_UGLU` or `LR11`. The folders of s08-s11 lie next to `working/`.
+In these names `<outcome>` is `GLU` or `A1C`, `<dataset>` is `DEV_TEST`, `KN_PRIMARY`, or `KN_ALL`, `<learner>` is `lgb`, `xgb`, or `cat`, and `<regression>` is `LR_AGESEX`, `LR_AGESEX_UGLU`, or `LR11`. The folders of s08-s11 lie next to `working/`.
 
-The other files of `working/` are shared code: `cohort.py` (cohorts and person-level files), `recipe.py` (tuning and fitting of the ensemble), `common.py` (statistics), `runlog.py` (status lines and masked counts), `display.py` and `figstyle.py` (formats of the tables and figures) and `aggregate_guard.py` (keeps s08-s11 away from individual-level files). In `cohort.py` and `s00_env_check.py`, "atlas" names the two derived hospital tables, `LAB_DAY` and `DIPSTICK_EPISODE`.
+s08 writes Tables 1 to 3 (`manuscript/tables/`) and Tables S1 to S14 (`supplement/tables/`). s09 writes Figures 1 to 4 (`figures/`), each as two panel files, `<id>_a` for panel A and `<id>_b` for panel B, and Figures S1 to S4 (`supplement/figures/`), each as one image. s10 assembles the supplement, headed "Supplemental Digital Content 1", in `supplement/Supporting_Information.md`. Tables and figures that show both outcomes give HbA1c first, then glucose; this is an order of presentation only.
 
-The scripts that assemble the manuscript files are not included. `s10_supplement.py` therefore leaves the methods paragraphs of its output as `[[TEXT: ...]]` placeholders.
+The other files of `working/` are shared code: `cohort.py` (cohorts and person-level files), `recipe.py` (tuning and fitting of an ensemble), `common.py` (statistics), `runlog.py` (status lines and masked counts), `display.py` and `figstyle.py` (formats of the tables and figures), and `aggregate_guard.py` (keeps s08-s11 away from individual-level files). In `cohort.py` and `s00_env_check.py`, "atlas" names the two derived hospital tables, `LAB_DAY` and `DIPSTICK_EPISODE`.
 
-This copy was prepared for readers after the analysis was run: comments, messages and some setting names were edited, and `s00_env_check.py` lists a little less. In a trial on made-up data it gave the same cohorts, predictions, tables, figures and numbers as the code that was run.
+The scripts that assemble the manuscript files are not included. `s10_supplement.py` therefore leaves the article title, the first author, and the methods paragraphs of its output as `[[TEXT: ...]]` placeholders.
+
+This copy was prepared for readers after the analysis was run: comments, messages, and some setting names were edited, the listings of `s00_env_check.py` differ slightly, and `aggregate_guard.py` names only the output folders of these scripts. In a trial on made-up data it gave the same cohorts and predictions as the code that was run, and on the study's aggregate tables its s08-s11 gave the same tables, figures, and numbers. Both trials were made before `s18_recalibration.py` was added and before the latest changes to s08-s11.
 
 ## Environment
 
@@ -91,7 +94,7 @@ The analysis was run with a NumPy built on OpenBLAS. With another build, such as
 
 The Korea Disease Control and Prevention Agency makes the KNHANES data public (https://knhanes.kdca.go.kr).
 
-The hospital records cannot be shared because of Korea's Personal Information Protection Act and the hospital's privacy rules. Requests go through the corresponding author (the address is at the end of `LICENSE`) and need institutional approval.
+The hospital records are not publicly available because of Korea's Personal Information Protection Act and the hospital's privacy rules. Requests go to the corresponding author (the address is at the end of `LICENSE`) and need the approval of the hospital's review board.
 
 The model files are available from the corresponding author on reasonable request. None are in this repository. A received ensemble can be loaded with joblib under the versions above and given a table with the columns of `INPUTS` in `cohort.py`, in that order and coding. s03-s07 accept only an ensemble whose SHA-256 is in the `train_summary.csv` that s02 wrote with it, and they need the hospital files.
 
@@ -99,7 +102,7 @@ The model files are available from the corresponding author on reasonable reques
 
 The scripts that made these four files from the hospital's records are not included. To use other records, build files with the same columns. The two CSV files are in UTF-8.
 
-- `DATA_PATH`, CSV: `일련번호` (person number, a whole number; a person's first row is used), `소변검사일자` (urine test date), `age_at_urine_test`, `성별` (M or F), `days_difference` (days to the nearest blood test; used in checks only), `수진일자` (health check-up date, blank if none), `ua_glucose`, `ua_protein`, `ua_ketone`, `ua_bilirubin`, `ua_blood`, `ua_urobilinogen`, `ua_nitrite`, `ua_pH`, `ua_sg`; optional `Glucose` and `hba1c` (agreement counts). It holds people with a first urinalysis and a blood test within 365 days.
+- `DATA_PATH`, CSV: `일련번호` (person number, a whole number; a person's first row is used), `소변검사일자` (urine test date), `age_at_urine_test`, `성별` (M or F), `days_difference` (days to the nearest blood test; used in checks only), `수진일자` (health checkup date, blank if none), `ua_glucose`, `ua_protein`, `ua_ketone`, `ua_bilirubin`, `ua_blood`, `ua_urobilinogen`, `ua_nitrite`, `ua_pH`, `ua_sg`; optional `Glucose` and `hba1c` (agreement counts). It holds people with a first urinalysis and a blood test within 365 days.
 - `RAW_FIRST`, CSV, one row per person: `일련번호`, `소변검사일시` (date and time), `ua_nitrite` as text (POSITIVE, +, NEGATIVE, -, 0).
 - `LAB_DAY`, Parquet, one row per person and day: `id`, `date`, `glucose` (mg/dL), `hba1c` (%), each with `_cmp` (blank, =, <, <=, >, >=) and `_nrep`, then `age`, `adult`, `is_checkup`.
 - `DIPSTICK_EPISODE`, Parquet: `id`, `dt`, `nitrite_pos` (a cross-check of nitrite).
@@ -116,11 +119,11 @@ cp paths_local.example.py paths_local.py
 mkdir -p logs cache
 ```
 
-Then replace the placeholder paths in `paths_local.py`. `.gitignore` keeps that file, `cache/`, `logs/` and every output out of the repository.
+Then replace the placeholder paths in `paths_local.py`. `.gitignore` keeps that file, `cache/`, `logs/`, and every output out of the repository.
 
-Each of s00-s07 is run in the same way. Standard output goes to `logs/<script>.out` and holds only counts and elapsed seconds. Standard error goes to `cache/<script>.err`. A traceback can hold values from the data, so keep `cache/` on your own computer. Each script also writes one line to `logs/<script>.status`: `OK`, or `FAIL <exception type> <file>:<line>`. When `grep` shows no status line, the script stopped before it began its work, for example at an import.
+Each of s00-s07 and s18 is run in the same way. Standard output goes to `logs/<script>.out` and holds only counts and elapsed seconds. Standard error goes to `cache/<script>.err`. A traceback can hold values from the data, so keep `cache/` on your own computer. Each script also writes one line to `logs/<script>.status`: `OK`, or `FAIL <exception type> <file>:<line>`. When `grep` shows no status line, the script stopped before it began its work, for example at an import.
 
-Long steps need a computer that stays awake and on mains power. `s02_train.py` takes the longest.
+Long steps need a computer that stays awake and plugged in. `s02_train.py` takes the longest.
 
 ### Step 0: environment and data layout (s00)
 
@@ -130,7 +133,7 @@ python s00_env_check.py > logs/s00_env_check.out 2> cache/s00_env_check.err
 grep -H . logs/s00_env_check.status
 ```
 
-`notes/knhanes_codes.csv` gives the meaning of each survey code for diagnosis, treatment, pregnancy and fasting time, by year. Compare it with `knhanes_variables.csv`, `knhanes_values.csv` and the survey's codebook. s01 stops when this file is missing or when the data hold a code that it does not list.
+`notes/knhanes_codes.csv` gives the meaning of each survey code for diagnosis, treatment, pregnancy, and fasting time, by year. Compare it with `knhanes_variables.csv`, `knhanes_values.csv`, and the survey's codebook. s01 stops when this file is missing or when the data hold a code that it does not list.
 
 If you edit the table in Excel, save it as "CSV UTF-8". s01 also accepts CP949, the plain CSV of Korean Excel, and no other encoding: a "Unicode text" file stops it with `UnicodeDecodeError`. The row `code table encoding` of `cohort_checks.csv` says which one was read.
 
@@ -160,7 +163,7 @@ The model folder is `MODEL_DIR` of `paths_local.py`. CatBoost also writes `catbo
 mkdir -p old && mv ens_*.joblib old/
 ```
 
-### Step 3: evaluation, comparators, thresholds, subgroups and SHAP (s03-s07)
+### Step 3: evaluation, comparators, thresholds, subgroups, and SHAP (s03-s07)
 
 ```sh
 rm -f logs/s03_predict_evaluate.status logs/s04_comparators.status logs/s05_thresholds.status \
@@ -173,7 +176,17 @@ grep -H . logs/s0[3-7]_*.status
 
 The loop stops at the first failure, and the scripts after it have no status file.
 
-### Step 4: tables, figures and numbers (s08-s11)
+### Step 4: recalibration within the survey (s18)
+
+```sh
+rm -f logs/s18_recalibration.status
+python s18_recalibration.py > logs/s18_recalibration.out 2> cache/s18_recalibration.err
+grep -H . logs/s18_recalibration.status
+```
+
+s18 reads the predictions of s03 for `KN_PRIMARY` and stops unless they are the ones that `performance.csv` and `calibration.csv` describe. It then fits intercept and slope updates of the ensembles in one half of the survey sample and evaluates the risks as they stand and after each update in the other half, over repeated random splits. It writes `recalibration.csv` and no person-level file.
+
+### Step 5: tables, figures, and numbers (s08-s11)
 
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python s08_tables.py
@@ -182,21 +195,22 @@ PYTHONDONTWRITEBYTECODE=1 python s10_supplement.py
 PYTHONDONTWRITEBYTECODE=1 python s11_numbers.py
 ```
 
-Each ends with a one-line summary (s09 prints a few note lines before it), exits with status 1 on a problem and writes the list of the files it opened to `logs/opened_<script>.txt`. s08, s09 and s10 also say that `text_patterns.py` is missing and that the optional word checks were skipped. That is expected: that local file of writing checks is not part of this repository.
+Each ends with a one-line summary (s09 prints a few note lines before it), exits with status 1 on a problem, and writes the list of the files it opened to `logs/opened_<script>.txt`. s08, s09, and s10 also say that `text_patterns.py` is missing and that the optional word checks were skipped. That is expected: that local file of writing checks is not part of this repository.
 
-These four scripts were written for this study's tables. On other data s08 and s09 can stop where a count of 1-9 would be shown or would follow by subtraction, for example a flow step that excludes 1-9 people. The aggregate tables of s00-s07 are complete by then. s08-s11 also refuse any path with a folder whose name starts with `00_` or `03_`, so keep the repository outside such folders.
+These four scripts were written for this study's tables. On other data s08 and s09 can stop where a count of 1-9 would be shown or would follow by subtraction, for example a flow step that excludes 1-9 people. The aggregate tables of s00-s07 and s18 are complete by then. s08-s11 also refuse any path with a folder whose name starts with `00_` or `03_`, so keep the repository outside such folders.
 
 ### Running again
 
-Each of s01-s11 removes its own outputs when it starts. s00 overwrites them, so after a failed section older `knhanes_*.csv` can remain; the section rows of `data_checks.csv` say which sections ran. Later scripts check the SHA-256 of earlier outputs, so when the output of a step changes, run that step and all the steps after it.
+Each of s01-s11 and s18 removes its own outputs when it starts. s00 overwrites them, so after a failed section older `knhanes_*.csv` can remain; the section rows of `data_checks.csv` say which sections ran. Later scripts check the SHA-256 of earlier outputs, so when the output of a step changes, run that step and all the steps after it.
 
 - When the cohort changes, move `ens_*.joblib` to `old/` as in step 2 and go on from s02. Otherwise s03 and s04 stop, since the training set then differs from `train_summary.csv`.
 - After s02, run s03-s07 again.
-- After any of s01-s07, run s08-s11 again. No later script reads the outputs of s00.
+- After s03, run s18 again.
+- After any of s01-s07 or s18, run s08-s11 again. No later script reads the outputs of s00.
 
 To see every status line at once: `grep -H . logs/*.status`
 
-## Licence
+## License
 
 MIT, with the note at the end of `LICENSE`.
 
@@ -207,5 +221,5 @@ The use of generative artificial intelligence is described in the Methods of the
 ## Citation
 
 ```text
-Eun Chan Jang, Pado Song, Joung Eun Kim, Myung Hwa Han and Kiheon Lee. Urine dipstick results, age and sex to rank adults by likelihood of glycated haemoglobin in the diabetes range: development and external validation of a machine learning model. 2026.
+Eun Chan Jang, Pado Song, Joung Eun Kim, Myung Hwa Han and Kiheon Lee. Urine dipstick results, age, and sex to rank adults for glycated hemoglobin and glucose testing: Development and external validation study. 2026.
 ```
